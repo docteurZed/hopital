@@ -1,0 +1,8 @@
+export { default as About } from './About.vue'
+export { default as Hero } from './Hero.vue'
+export { default as Stats } from './Stats.vue'
+export { default as Choice } from './Choice.vue'
+export { default as Services } from './Services.vue'
+export { default as Team } from './Team.vue'
+export { default as Partner } from './Partner.vue'
+export { default as Contact } from './Contact.vue'
