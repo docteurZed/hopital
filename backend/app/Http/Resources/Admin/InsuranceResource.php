@@ -21,6 +21,7 @@ class InsuranceResource extends JsonResource
             'phone' => $this->phone,
             'email' => $this->email,
             'address' => $this->address,
+            'logo' => $this->logo,
             'is_active' => $this->is_active,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
@@ -28,6 +29,7 @@ class InsuranceResource extends JsonResource
             'prestation_unit_prices' => PrestationUnitPriceResource::collection(
                 $this->whenLoaded('prestationUnitPrices')
             ),
+            'patients' => PatientResource::collection($this->whenLoaded('patients')),
         ];
     }
 }

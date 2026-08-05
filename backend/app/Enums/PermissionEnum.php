@@ -4,6 +4,9 @@ namespace App\Enums;
 
 enum PermissionEnum: string
 {
+    case VIEW_SETTINGS = 'voir les paramètres';
+    case UPDATE_SETTINGS = 'modifier les paramètres';
+
     case VIEW_USERS = 'voir le personnel';
     case CREATE_USERS = 'créer le personnel';
     case UPDATE_USERS = 'modifier le personnel';
@@ -13,6 +16,16 @@ enum PermissionEnum: string
     case CREATE_UNITS = 'créer les unités';
     case UPDATE_UNITS = 'modifier les unités';
     case DELETE_UNITS = 'supprimer les unités';
+
+    case VIEW_CONSTANTES = 'voir les constantes';
+    case CREATE_CONSTANTES = 'créer les constantes';
+    case UPDATE_CONSTANTES = 'modifier les constantes';
+    case DELETE_CONSTANTES = 'supprimer les constantes';
+
+    case VIEW_MEDICAL_INFOS = 'voir les informations médicales';
+    case CREATE_MEDICAL_INFOS = 'créer les informations médicales';
+    case UPDATE_MEDICAL_INFOS = 'modifier les informations médicales';
+    case DELETE_MEDICAL_INFOS = 'supprimer les informations médicales';
 
     case VIEW_PRESTATIONS = 'voir les prestations';
     case CREATE_PRESTATIONS = 'créer les prestations';
@@ -36,14 +49,52 @@ enum PermissionEnum: string
     case UPDATE_PATIENTS = 'modifier les patients';
     case DELETE_PATIENTS = 'supprimer les patients';
 
+    case VIEW_CONSULTATIONS = 'voir les consultations';
+    case CREATE_CONSULTATIONS = 'créer les consultations';
+    case UPDATE_CONSULTATIONS = 'modifier les consultations';
+    case COMPLETE_CONSULTATIONS = 'terminer les consultations';
+
+    case VIEW_VISITS = 'voir les passages';
+    case CREATE_VISITS = 'créer les passages';
+    case UPDATE_VISITS = 'modifier les passages';
+    case COMPLETE_VISITS = 'terminer les passages';
+
+    case CASHIER_CREATE_VISITS = 'caissier créer passages';
+    case CASHIER_VIEW_HISTORY = 'caissier voir historique';
+
     public function roles(): array
     {
         return match ($this) {
+            // Gestion des paramètres
+            self::VIEW_SETTINGS,
+            self::UPDATE_SETTINGS => [
+                RoleEnum::SUPER_ADMINISTRATEUR,
+                RoleEnum::ADMINISTRATEUR,
+            ],
+
             // Gestion du personnel
             self::VIEW_USERS,
             self::CREATE_USERS,
             self::UPDATE_USERS,
             self::DELETE_USERS => [
+                RoleEnum::SUPER_ADMINISTRATEUR,
+                RoleEnum::ADMINISTRATEUR,
+            ],
+
+            // Gestion des constantes
+            self::VIEW_CONSTANTES,
+            self::CREATE_CONSTANTES,
+            self::UPDATE_CONSTANTES,
+            self::DELETE_CONSTANTES => [
+                RoleEnum::SUPER_ADMINISTRATEUR,
+                RoleEnum::ADMINISTRATEUR,
+            ],
+
+            // Gestion des informations médicales
+            self::VIEW_MEDICAL_INFOS,
+            self::CREATE_MEDICAL_INFOS,
+            self::UPDATE_MEDICAL_INFOS,
+            self::DELETE_MEDICAL_INFOS => [
                 RoleEnum::SUPER_ADMINISTRATEUR,
                 RoleEnum::ADMINISTRATEUR,
             ],
@@ -137,6 +188,58 @@ enum PermissionEnum: string
             self::DELETE_PATIENTS => [
                 RoleEnum::SUPER_ADMINISTRATEUR,
                 RoleEnum::ADMINISTRATEUR,
+            ],
+
+            self::VIEW_CONSULTATIONS => [
+                RoleEnum::SUPER_ADMINISTRATEUR,
+                RoleEnum::ADMINISTRATEUR,
+                RoleEnum::MEDECIN,
+                RoleEnum::INFIRMIER,
+                RoleEnum::SAGE_FEMME,
+                RoleEnum::SECRETAIRE,
+            ],
+
+            self::CREATE_CONSULTATIONS,
+            self::UPDATE_CONSULTATIONS,
+            self::COMPLETE_CONSULTATIONS => [
+                RoleEnum::SUPER_ADMINISTRATEUR,
+                RoleEnum::ADMINISTRATEUR,
+                RoleEnum::MEDECIN,
+                RoleEnum::INFIRMIER,
+                RoleEnum::SAGE_FEMME,
+            ],
+
+            self::VIEW_VISITS => [
+                RoleEnum::SUPER_ADMINISTRATEUR,
+                RoleEnum::ADMINISTRATEUR,
+                RoleEnum::MEDECIN,
+                RoleEnum::INFIRMIER,
+                RoleEnum::SAGE_FEMME,
+                RoleEnum::LABORANTIN,
+                RoleEnum::TECHNICIEN_RADIO,
+                RoleEnum::PHARMACIEN,
+                RoleEnum::SECRETAIRE,
+            ],
+
+            self::CREATE_VISITS,
+            self::UPDATE_VISITS,
+            self::COMPLETE_VISITS => [
+                RoleEnum::SUPER_ADMINISTRATEUR,
+                RoleEnum::ADMINISTRATEUR,
+                RoleEnum::MEDECIN,
+                RoleEnum::INFIRMIER,
+                RoleEnum::SAGE_FEMME,
+                RoleEnum::LABORANTIN,
+                RoleEnum::TECHNICIEN_RADIO,
+                RoleEnum::PHARMACIEN,
+            ],
+
+            self::CASHIER_CREATE_VISITS,
+            self::CASHIER_VIEW_HISTORY => [
+                RoleEnum::SUPER_ADMINISTRATEUR,
+                RoleEnum::ADMINISTRATEUR,
+                RoleEnum::CAISSIER,
+                RoleEnum::COMPTABLE,
             ],
         };
     }

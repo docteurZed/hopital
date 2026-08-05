@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Enums\PermissionEnum;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\LaboratoryResultUpsertRequest;
+use App\Http\Requests\Admin\LaboratorySpecimenStoreRequest;
+use App\Http\Resources\Admin\LaboratoryResultResource;
+use App\Http\Resources\Admin\LaboratorySpecimenResource;
+use App\Models\OrderItem;
+use App\Models\Visit;
+use App\Services\Admin\ClinicalExecutionService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class LaboratoryExecutionController extends Controller
+{
+    public function __construct(private readonly ClinicalExecutionService $service) {}
+
+    public function specimens(Request $request): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::VIEW_VISITS->value);
+
+        $filters = $request->validate([
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
+            'visit_id' => ['nullable', 'integer', 'exists:visits,id'],
+            'status' => ['nullable', 'string'],
+        ]);
+
+        $paginator = $this->service->listLaboratorySpecimens($filters);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Specimens recuperes avec succes',
+            'data' => LaboratorySpecimenResource::collection($paginator->items()),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+        ]);
+    }
+
+    public function storeSpecimen(LaboratorySpecimenStoreRequest $request): JsonResponse
+    {
+        $visit = Visit::query()->findOrFail((int) $request->validated('visit_id'));
+
+        $specimen = $this->service->createLaboratorySpecimen($visit, $request->validated(), $request->user());
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Specimen enregistre avec succes',
+            'data' => new LaboratorySpecimenResource($specimen),
+        ], 201);
+    }
+
+    public function results(Request $request): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::VIEW_VISITS->value);
+
+        $filters = $request->validate([
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
+            'visit_id' => ['nullable', 'integer', 'exists:visits,id'],
+        ]);
+
+        $paginator = $this->service->listLaboratoryResults($filters);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Resultats recuperes avec succes',
+            'data' => LaboratoryResultResource::collection($paginator->items()),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+        ]);
+    }
+
+    public function upsertResult(LaboratoryResultUpsertRequest $request, OrderItem $orderItem): JsonResponse
+    {
+        $result = $this->service->upsertLaboratoryResult($orderItem, $request->validated());
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Resultat laboratoire enregistre avec succes',
+            'data' => new LaboratoryResultResource($result),
+        ]);
+    }
+
+    public function validateResult(Request $request, OrderItem $orderItem): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::UPDATE_VISITS->value);
+
+        $result = $this->service->validateLaboratoryResult($orderItem, $request->user());
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Resultat laboratoire valide avec succes',
+            'data' => new LaboratoryResultResource($result),
+        ]);
+    }
+
+    private function ensurePermission(Request $request, string $permission): void
+    {
+        if (!$request->user() || !$request->user()->can($permission)) {
+            abort(403, 'Vous n\'etes pas autorise a effectuer cette action.');
+        }
+    }
+}

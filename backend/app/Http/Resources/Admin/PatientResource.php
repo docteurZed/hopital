@@ -23,6 +23,7 @@ class PatientResource extends JsonResource
             'initials' => $this->initials,
             'full_name' => $this->full_name,
             'birth_date' => $this->birth_date,
+            'uncertain_birth_date' => $this->uncertain_birth_date,
             'estimated_age' => $this->estimated_age,
             'phone' => $this->phone,
             'email' => $this->email,
@@ -32,14 +33,10 @@ class PatientResource extends JsonResource
             'emergency_contact_name' => $this->emergency_contact_name,
             'emergency_contact_phone' => $this->emergency_contact_phone,
             'emergency_contact_relationship' => $this->emergency_contact_relationship,
-            'insurance_id' => $this->insurance_id,
-            'insurance_number' => $this->insurance_number,
-            'blood_group' => $this->blood_group,
-            'rhesus' => $this->rhesus,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
 
-            'insurance' => new InsuranceResource($this->whenLoaded('insurance')),
+            'insurances' => PatientInsuranceResource::collection($this->whenLoaded('insurances')),
         ];
     }
 }

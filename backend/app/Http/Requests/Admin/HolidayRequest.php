@@ -22,7 +22,6 @@ class HolidayRequest extends FormRequest
         return match ($this->method()) {
             'POST' => $user->can(PermissionEnum::CREATE_HOLIDAYS->value),
             'PUT', 'PATCH' => $user->can(PermissionEnum::UPDATE_HOLIDAYS->value),
-            'DELETE' => $user->can(PermissionEnum::DELETE_HOLIDAYS->value),
             default => true,
         };
     }

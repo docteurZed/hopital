@@ -25,4 +25,9 @@ class PrestationUnitPrice extends Model
     {
         return $this->belongsTo(Insurance::class);
     }
+
+    public function billingItems()
+    {
+        return $this->hasMany(BillingItem::class);
+    }
 }

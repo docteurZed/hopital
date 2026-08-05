@@ -145,6 +145,7 @@ export function useInsurances() {
         stats,
         query,
         fetchInsurances,
+        fetchActiveInsurances,
         createInsurance,
         updateInsurance,
         deleteInsurance,

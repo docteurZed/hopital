@@ -18,8 +18,8 @@ class UnitRequest extends FormRequest
         }
 
         return match ($this->method()) {
-            'POST' => $user->can(PermissionEnum::CREATE_USERS->value),
-            'PUT', 'PATCH' => $user->can(PermissionEnum::UPDATE_USERS->value),
+            'POST' => $user->can(PermissionEnum::CREATE_UNITS->value),
+            'PUT', 'PATCH' => $user->can(PermissionEnum::UPDATE_UNITS->value),
             default => true,
         };
     }
@@ -30,11 +30,14 @@ class UnitRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:255'],
+            'code' => ['nullable', 'string', 'max:50', Rule::unique('units', 'code')->ignore($unitId)],
             'type' => [
                 'nullable',
                 Rule::in(UnitTypeEnum::values())
             ],
             'description' => ['nullable', 'string'],
+            'color' => ['nullable', 'string', 'max:20'],
+            'icon' => ['nullable', 'string', 'max:50'],
             'is_active' => ['sometimes', 'boolean'],
 
             'prestation_ids' => ['nullable', 'array'],
@@ -46,8 +49,11 @@ class UnitRequest extends FormRequest
     {
         return [
             'name' => 'nom',
+            'code' => 'code',
             'type' => 'type',
             'description' => 'description',
+            'color' => 'couleur',
+            'icon' => 'icône',
             'is_active' => 'actif',
             'prestation_ids' => 'prestations',
         ];

@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 class PrestationUnitService
 {
+    public function __construct(protected PrestationService $prestationService) {}
+
     public function paginate(array $filters = []): array
     {
         $query = PrestationUnit::query()
@@ -53,7 +55,15 @@ class PrestationUnitService
 
     public function addPrice(PrestationUnit $prestationUnit, array $data): PrestationUnitPrice
     {
-        return DB::transaction(fn() => $prestationUnit->prices()->create($data)->load('insurance'));
+        return DB::transaction(function () use ($prestationUnit, $data) {
+            $price = $prestationUnit->prices()->create($data)->load('insurance');
+
+            if ($prestationUnit->prestation) {
+                $this->prestationService->syncActivationStatus($prestationUnit->prestation);
+            }
+
+            return $price;
+        });
     }
 
     public function updatePrice(PrestationUnitPrice $price, array $data): PrestationUnitPrice
@@ -65,6 +75,15 @@ class PrestationUnitService
 
     public function deletePrice(PrestationUnitPrice $price): bool
     {
-        return (bool) $price->delete();
+        return DB::transaction(function () use ($price) {
+            $prestationUnit = $price->prestationUnit()->with('prestation')->first();
+            $deleted = (bool) $price->delete();
+
+            if ($deleted && $prestationUnit?->prestation) {
+                $this->prestationService->syncActivationStatus($prestationUnit->prestation);
+            }
+
+            return $deleted;
+        });
     }
 }

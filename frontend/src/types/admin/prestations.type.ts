@@ -18,6 +18,7 @@ export interface Prestations {
     description: string | ''
     units?: Array<{ id: number; code: string; name: string; type: UnitType | null }>
     is_active: boolean
+    has_price: boolean
     created_at?: string
     updated_at?: string
 }

@@ -26,4 +26,9 @@ class PrestationUnit extends Model
     {
         return $this->hasMany(PrestationUnitPrice::class);
     }
+
+    public function orderItems()
+    {
+        return $this->hasMany(OrderItem::class);
+    }
 }

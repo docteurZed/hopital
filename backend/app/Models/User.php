@@ -133,6 +133,61 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    public function createdVisits()
+    {
+        return $this->hasMany(Visit::class, 'created_by');
+    }
+
+    public function requestedOrders()
+    {
+        return $this->hasMany(Order::class, 'requested_by');
+    }
+
+    public function performedOrderItems()
+    {
+        return $this->hasMany(OrderItem::class, 'performed_by');
+    }
+
+    public function consultations()
+    {
+        return $this->hasMany(Consultation::class, 'doctor_id');
+    }
+
+    public function careExecutions()
+    {
+        return $this->hasMany(CareExecution::class, 'provider_id');
+    }
+
+    public function validatedLaboratoryResults()
+    {
+        return $this->hasMany(LaboratoryResult::class, 'validated_by');
+    }
+
+    public function validatedImagingReports()
+    {
+        return $this->hasMany(ImagingReport::class, 'validated_by');
+    }
+
+    public function createdBillings()
+    {
+        return $this->hasMany(Billing::class, 'created_by');
+    }
+
+    public function recordedPayments()
+    {
+        return $this->hasMany(Payment::class, 'recorded_by');
+    }
+
+    public function prescribedPrescriptions()
+    {
+        return $this->hasMany(Prescription::class, 'prescribed_by');
+    }
+
+    public function dispensedDispensations()
+    {
+        return $this->hasMany(Dispensation::class, 'dispensed_by');
+    }
+
     public static function normalizeSearchValue(string $value): string
     {
         $normalized = Str::lower(Str::ascii($value));

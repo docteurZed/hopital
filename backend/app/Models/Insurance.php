@@ -13,6 +13,7 @@ class Insurance extends Model
         'phone',
         'email',
         'address',
+        'logo',
         'is_active',
     ];
 
@@ -62,6 +63,19 @@ class Insurance extends Model
 
     public function patients()
     {
-        return $this->hasMany(Patient::class);
+        return $this->belongsToMany(
+            Patient::class,
+            'insurance_patients',
+            'insurance_id',
+            'patient_id'
+        )
+            ->withPivot([
+                'reference',
+                'is_primary',
+                'is_active',
+                'valid_from',
+                'valid_until',
+            ])
+            ->withTimestamps();
     }
 }

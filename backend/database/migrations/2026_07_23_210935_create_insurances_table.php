@@ -20,6 +20,8 @@ return new class extends Migration
             $table->string('email')->nullable();
             $table->string('address')->nullable();
 
+            $table->string('logo')->nullable();
+
             $table->boolean('is_active')->default(false);
             $table->timestamps();
         });

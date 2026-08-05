@@ -8,7 +8,6 @@ export interface Settings {
     type: SettingType
     label: string | null
     description: string | null
-    is_public: boolean
     created_at?: string
     updated_at?: string
 }

@@ -24,7 +24,6 @@ class InsuranceRequest extends FormRequest
         return match ($this->method()) {
             'POST' => $user->can(PermissionEnum::CREATE_INSURANCES->value),
             'PUT', 'PATCH' => $user->can(PermissionEnum::UPDATE_INSURANCES->value),
-            'DELETE' => $user->can(PermissionEnum::DELETE_INSURANCES->value),
             default => true,
         };
     }

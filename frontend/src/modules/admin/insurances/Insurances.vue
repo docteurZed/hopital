@@ -555,13 +555,13 @@ onMounted(async () => {
 	</Dialog>
 
 	<Dialog v-model:open="statusDialogOpen">
-		<DialogContent class="sm:max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+		<DialogContent class="sm:max-w-sm">
 			<DialogHeader>
 				<DialogTitle class="text-base">
-					{{ insuranceToToggle?.is_active ? 'Desactiver cette assurance ?' : 'Activer cette assurance ?' }}
+					{{ insuranceToToggle?.is_active ? 'Désactiver cette assurance ?' : 'Activer cette assurance ?' }}
 				</DialogTitle>
 				<DialogDescription class="text-sm leading-relaxed">
-					Confirmez la mise a jour du statut pour
+					Confirmez la mise à jour du statut pour
 					<span class="font-semibold text-foreground">{{ insuranceToToggle?.name }}</span>.
 				</DialogDescription>
 			</DialogHeader>
@@ -569,7 +569,7 @@ onMounted(async () => {
 				<Button variant="outline" class="flex-1" @click="statusDialogOpen = false">Annuler</Button>
 				<Button class="flex-1 gap-2" @click="confirmToggleStatus" :disabled="togglingStatus">
 					<span v-if="togglingStatus">Traitement...</span>
-					<span v-else>{{ insuranceToToggle?.is_active ? 'Desactiver' : 'Activer' }}</span>
+					<span v-else>{{ insuranceToToggle?.is_active ? 'Désactiver' : 'Activer' }}</span>
 				</Button>
 			</DialogFooter>
 		</DialogContent>

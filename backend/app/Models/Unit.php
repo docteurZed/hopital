@@ -11,8 +11,11 @@ class Unit extends Model
     protected $fillable = [
         'matricule',
         'name',
+        'code',
         'type',
         'description',
+        'color',
+        'icon',
         'is_active',
     ];
 
@@ -78,5 +81,10 @@ class Unit extends Model
         return $this->belongsToMany(Prestation::class, 'prestation_units')
             ->withPivot('validity')
             ->withTimestamps();
+    }
+
+    public function visits()
+    {
+        return $this->hasMany(Visit::class);
     }
 }

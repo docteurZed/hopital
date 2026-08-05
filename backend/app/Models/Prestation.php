@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\PrestationTypeEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use App\Models\PrestationUnit;
 
 class Prestation extends Model
 {
@@ -65,4 +66,15 @@ class Prestation extends Model
             ->withPivot('validity')
             ->withTimestamps();
     }
+
+    public function prestationUnits()
+    {
+        return $this->hasMany(PrestationUnit::class);
+    }
+
+    public function hasAnyPrice(): bool
+    {
+        return $this->prestationUnits()->whereHas('prices')->exists();
+    }
+
 }

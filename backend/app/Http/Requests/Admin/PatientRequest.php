@@ -40,6 +40,7 @@ class PatientRequest extends FormRequest
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'birth_date' => ['nullable', 'date'],
+            'uncertain_birth_date' => ['boolean'],
             'estimated_age' => ['nullable', 'integer', 'min:0'],
             'phone' => ['required', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:255'],
@@ -49,10 +50,14 @@ class PatientRequest extends FormRequest
             'emergency_contact_name' => ['nullable', 'string', 'max:255'],
             'emergency_contact_phone' => ['nullable', 'string', 'max:20'],
             'emergency_contact_relationship' => ['nullable', 'string', 'max:255'],
-            'insurance_id' => ['nullable', 'integer', 'exists:insurances,id'],
-            'insurance_number' => ['nullable', 'string', 'max:255'],
-            'blood_group' => ['nullable', 'string', Rule::in(['A', 'B', 'AB', 'O'])],
-            'rhesus' => ['nullable', 'string', Rule::in(['positive', 'negative'])],
+
+            'insurances' => ['nullable', 'array'],
+            'insurances.*.id' => ['required', 'integer', 'exists:insurances,id'],
+            'insurances.*.reference' => ['nullable', 'string', 'max:255'],
+            'insurances.*.is_primary' => ['nullable', 'boolean'],
+            'insurances.*.is_active' => ['nullable', 'boolean'],
+            'insurances.*.valid_from' => ['nullable', 'date'],
+            'insurances.*.valid_until' => ['nullable', 'date'],
         ];
     }
 
@@ -63,6 +68,7 @@ class PatientRequest extends FormRequest
             'first_name' => 'prénom',
             'last_name' => 'nom',
             'birth_date' => 'date de naissance',
+            'uncertain_birth_date' => 'date de naissance incertaine',
             'estimated_age' => 'âge estimé',
             'phone' => 'téléphone',
             'email' => 'email',
@@ -74,8 +80,14 @@ class PatientRequest extends FormRequest
             'emergency_contact_relationship' => 'relation avec le contact d\'urgence',
             'insurance_id' => 'assurance',
             'insurance_number' => 'numéro d\'assurance',
-            'blood_group' => 'groupe sanguin',
-            'rhesus' => 'rhésus',
+
+            'insurances' => 'assurances',
+            'insurances.*.id' => 'assurance',
+            'insurances.*.reference' => 'référence de l\'assurance',
+            'insurances.*.is_primary' => 'assurance principale',
+            'insurances.*.is_active' => 'assurance active',
+            'insurances.*.valid_from' => 'valide à partir de',
+            'insurances.*.valid_until' => 'valide jusqu\'à',
         ];
     }
 }

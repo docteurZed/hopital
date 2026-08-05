@@ -39,8 +39,7 @@ const {
 
 const groupLabels: Record<string, string> = {
     general: 'Général',
-    mail: 'Messagerie',
-    matricule: 'Matricules',
+    legal_infos: 'Informations légales',
     facturation: 'Facturation',
 }
 
@@ -68,7 +67,7 @@ const editDialogOpen = ref(false)
 const selectedSetting = ref<Settings | null>(null)
 const submitting = ref(false)
 
-const form = ref<{ value: string | null; boolValue: boolean }>({
+const form = ref<{ value: string; boolValue: boolean }>({
     value: '',
     boolValue: false,
 })
@@ -77,7 +76,7 @@ const formErrors = ref<Record<string, string>>({})
 function openEdit(setting: Settings) {
     selectedSetting.value = setting
     form.value = {
-        value: setting.value,
+        value: setting.value ?? '',
         boolValue: setting.value === '1' || setting.value === 'true',
     }
     formErrors.value = {}
@@ -109,7 +108,7 @@ async function submitForm() {
     const payload = {
         value: selectedSetting.value.type === 'boolean'
             ? (form.value.boolValue ? '1' : '0')
-            : (form.value.value ?? '').trim(),
+            : form.value.value.trim(),
     }
 
     submitting.value = true
@@ -165,11 +164,11 @@ onMounted(fetchSettings)
                                 <p v-if="setting.description" class="text-xs text-muted-foreground truncate">
                                     {{ setting.description }}
                                 </p>
-                                <p class="text-xs text-muted-foreground mt-0.5">{{ displayValue(setting) }}</p>
+                                <p class="text-secondary mt-2 font-bold">{{ displayValue(setting) }}</p>
                             </div>
                         </div>
 
-                        <Button variant="ghost" size="icon"
+                        <Button variant="ghost" size="icon" v-if="auth.can(PermissionEnum.UPDATE_SETTINGS)"
                             class="h-8 w-8 flex-shrink-0" @click="openEdit(setting)" title="Modifier">
                             <Pencil class="w-3.5 h-3.5" />
                         </Button>
@@ -185,7 +184,7 @@ onMounted(fetchSettings)
     </AdminWrapper>
 
     <Dialog v-model:open="editDialogOpen">
-        <DialogContent class="sm:max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+        <DialogContent class="sm:max-w-lg w-full max-h-[90vh] overflow-y-auto">
             <DialogHeader>
                 <DialogTitle class="text-base">
                     Modifier « {{ selectedSetting?.label || selectedSetting?.key }} »

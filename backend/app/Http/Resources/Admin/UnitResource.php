@@ -13,9 +13,12 @@ class UnitResource extends JsonResource
             'id' => $this->id,
             'matricule' => $this->matricule,
             'name' => $this->name,
+            'code' => $this->code,
             'type' => $this->type?->value
                 ?? $this->type,
             'description' => $this->description,
+            'color' => $this->color,
+            'icon' => $this->icon,
             'is_active' => $this->is_active,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

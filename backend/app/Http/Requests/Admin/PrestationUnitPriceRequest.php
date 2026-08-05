@@ -36,12 +36,37 @@ class PrestationUnitPriceRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'insurance_id' => ['nullable', 'exists:insurances,id'],
-            'context' => ['required_without:insurance_id', 'nullable', Rule::in(['unique', 'day', 'night', 'weekend', 'holiday'])],
-            'price' => ['required', 'nullable', 'numeric', 'min:0'],
-            'pbr' => ['nullable', 'numeric', 'min:0'],
-            'coverage_type' => ['required_with:insurance_id', 'nullable', Rule::in(['percentage', 'fixed_amount'])],
-            'coverage_value' => ['required_with:insurance_id', 'nullable', 'numeric', 'min:0'],
+            'insurance_id' => [
+                'nullable',
+                'exists:insurances,id'
+            ],
+            'context' => [
+                'required_without:insurance_id',
+                'nullable',
+                Rule::in(['unique', 'day', 'night', 'weekend', 'holiday'])
+            ],
+            'price' => [
+                'required',
+                'nullable',
+                'numeric',
+                'min:0'
+            ],
+            'pbr' => [
+                'nullable',
+                'numeric',
+                'min:0'
+            ],
+            'coverage_type' => [
+                'required_with:insurance_id',
+                'nullable',
+                Rule::in(['percentage', 'fixed_amount'])
+            ],
+            'coverage_value' => [
+                'required_with:insurance_id',
+                'nullable',
+                'numeric',
+                'min:0'
+            ],
         ];
     }
 

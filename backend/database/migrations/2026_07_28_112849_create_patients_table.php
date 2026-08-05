@@ -23,6 +23,7 @@ return new class extends Migration
             $table->string('last_name');
 
             $table->date('birth_date')->nullable();
+            $table->boolean('uncertain_birth_date')->default(false);
             $table->unsignedTinyInteger('estimated_age')->nullable();
 
             $table->string('phone', 20);
@@ -36,12 +37,11 @@ return new class extends Migration
             $table->string('emergency_contact_phone')->nullable();
             $table->string('emergency_contact_relationship')->nullable();
 
-            $table->foreignId('insurance_id')->nullable()->constrained()->nullOnDelete();
-            $table->string('insurance_number')->nullable();
-
-            $table->enum('blood_group', ['A', 'B', 'AB', 'O'])->nullable();
-            $table->enum('rhesus', ['positive', 'negative'])->nullable();
             $table->timestamps();
+
+            $table->index('reference');
+            $table->index(['last_name', 'first_name']);
+            $table->index('phone');
         });
     }
 

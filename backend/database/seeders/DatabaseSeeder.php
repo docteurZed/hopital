@@ -16,6 +16,9 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             PermissionSeeder::class,
             UserSeeder::class,
+            SettingSeeder::class,
+            ConstanteSeeder::class,
+            MedicalInfoSeeder::class,
         ]);
     }
 }

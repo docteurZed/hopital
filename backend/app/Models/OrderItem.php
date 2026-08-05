@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\BillingStatusEnum;
+use App\Enums\OrderItemWorkflowStatusEnum;
+use Illuminate\Database\Eloquent\Model;
+
+class OrderItem extends Model
+{
+    protected $fillable = [
+        'order_id',
+        'prestation_unit_id',
+        'quantity',
+        'workflow_status',
+        'billing_status',
+        'performed_by',
+        'performed_at',
+        'cancelled_at',
+        'notes',
+    ];
+
+    public function casts(): array
+    {
+        return [
+            'workflow_status' => OrderItemWorkflowStatusEnum::class,
+            'billing_status' => BillingStatusEnum::class,
+            'performed_at' => 'datetime',
+            'cancelled_at' => 'datetime',
+            'quantity' => 'decimal:2',
+        ];
+    }
+
+    public function order()
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    public function prestationUnit()
+    {
+        return $this->belongsTo(PrestationUnit::class);
+    }
+
+    public function performer()
+    {
+        return $this->belongsTo(User::class, 'performed_by');
+    }
+
+    public function consultation()
+    {
+        return $this->hasOne(Consultation::class);
+    }
+
+    public function laboratoryResult()
+    {
+        return $this->hasOne(LaboratoryResult::class);
+    }
+
+    public function imagingReport()
+    {
+        return $this->hasOne(ImagingReport::class);
+    }
+
+    public function careExecution()
+    {
+        return $this->hasOne(CareExecution::class);
+    }
+
+    public function laboratorySpecimens()
+    {
+        return $this->belongsToMany(
+            LaboratorySpecimen::class,
+            'laboratory_specimen_items',
+            'order_item_id',
+            'laboratory_specimen_id'
+        )->withTimestamps();
+    }
+
+    public function billingItems()
+    {
+        return $this->hasMany(BillingItem::class);
+    }
+}

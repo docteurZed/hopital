@@ -16,6 +16,7 @@ class Patient extends Model
         'first_name',
         'last_name',
         'birth_date',
+        'uncertain_birth_date',
         'estimated_age',
         'phone',
         'email',
@@ -25,10 +26,6 @@ class Patient extends Model
         'emergency_contact_name',
         'emergency_contact_phone',
         'emergency_contact_relationship',
-        'insurance_id',
-        'insurance_number',
-        'blood_group',
-        'rhesus',
     ];
 
     protected $appends = [
@@ -40,6 +37,7 @@ class Patient extends Model
     {
         return [
             'birth_date' => 'date',
+            'uncertain_birth_date' => 'boolean',
             'marital_status' => MaritalStatusEnum::class,
             'gender' => UserGenderEnum::class,
         ];
@@ -68,7 +66,7 @@ class Patient extends Model
         $parts = array_values(array_filter([
             $this->first_name,
             $this->last_name,
-        ], static fn (mixed $part): bool => is_string($part) && trim($part) !== ''));
+        ], static fn(mixed $part): bool => is_string($part) && trim($part) !== ''));
 
         if ($parts === []) {
             return (string) ($this->email ?? '');
@@ -101,8 +99,56 @@ class Patient extends Model
         return sprintf('PAT-%s-%d-%04d', $this->initials, $year, $nextNumber);
     }
 
-    public function insurance()
+    public function insurances()
     {
-        return $this->belongsTo(Insurance::class);
+        return $this->belongsToMany(
+            Insurance::class,
+            'insurance_patients',
+            'patient_id',
+            'insurance_id'
+        )
+            ->withPivot(
+                'reference',
+                'is_primary',
+                'is_active',
+                'valid_from',
+                'valid_until'
+            )
+            ->withTimestamps();
+    }
+
+    public function visits()
+    {
+        return $this->hasMany(Visit::class);
+    }
+
+    public function orders()
+    {
+        return $this->hasManyThrough(Order::class, Visit::class);
+    }
+
+    public function billings()
+    {
+        return $this->hasManyThrough(Billing::class, Visit::class);
+    }
+
+    public function payments()
+    {
+        return $this->hasManyThrough(Payment::class, Visit::class);
+    }
+
+    public function prescriptions()
+    {
+        return $this->hasManyThrough(Prescription::class, Visit::class);
+    }
+
+    public function medicalInformationValues()
+    {
+        return $this->hasMany(PatientMedicalInformationValue::class);
+    }
+
+    public function hospitalizations()
+    {
+        return $this->hasManyThrough(Hospitalization::class, Visit::class);
     }
 }

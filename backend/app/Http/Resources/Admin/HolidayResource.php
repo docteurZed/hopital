@@ -19,7 +19,6 @@ class HolidayResource extends JsonResource
             'name' => $this->name,
             'date' => $this->date,
             'created_at' => $this->created_at,
-            'updated_at' => $this->updated_at,
         ];
     }
 }

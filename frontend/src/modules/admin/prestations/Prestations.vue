@@ -152,6 +152,11 @@ async function confirmDelete() {
 }
 
 function openToggleStatus(prestation: PrestationRecord) {
+	if (!prestation.has_price && !prestation.is_active) {
+		toast.error('Impossible d\'activer une prestation sans tarif.')
+		return
+	}
+
 	prestationToToggle.value = prestation
 	statusDialogOpen.value = true
 }
@@ -271,10 +276,14 @@ onMounted(async () => {
 							<TableCell>
 								<div class="flex items-center gap-2">
 									<Switch :model-value="row.is_active"
+										:disabled="!row.has_price && !row.is_active"
 										@update:model-value="() => openToggleStatus(row)" />
 									<span class="text-xs font-medium"
 										:class="row.is_active ? 'text-emerald-500' : 'text-muted-foreground'">
 										{{ row.is_active ? 'Active' : 'Inactive' }}
+									</span>
+									<span v-if="!row.has_price && !row.is_active" class="text-[11px] text-amber-600">
+										Tarif requis
 									</span>
 								</div>
 							</TableCell>

@@ -46,10 +46,29 @@ class PatientController extends Controller
     {
         $this->ensurePermission(request(), PermissionEnum::VIEW_PATIENTS->value);
 
+        $patient->loadMissing('insurances');
+
         return response()->json([
             'status' => true,
             'message' => 'Patient récupéré avec succès',
             'data' => new PatientResource($patient),
+        ]);
+    }
+
+    public function search(Request $request): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::VIEW_PATIENTS->value);
+
+        $validated = $request->validate([
+            'q' => ['required', 'string', 'min:1', 'max:255'],
+        ]);
+
+        $patients = $this->patientService->search($validated['q']);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Patients trouvés avec succès',
+            'data' => PatientResource::collection($patients),
         ]);
     }
 

@@ -5,6 +5,7 @@ namespace App\Services\Admin;
 use App\Models\Prestation;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PrestationService
 {
@@ -19,6 +20,7 @@ class PrestationService
     public function paginate(array $filters = []): array
     {
         $query = Prestation::query()
+            ->withExists(['prestationUnits as has_price' => fn($q) => $q->whereHas('prices')])
             ->latest()
             ->with(['units']);
 
@@ -50,13 +52,15 @@ class PrestationService
     public function getActivePrestations(): Collection
     {
         return Prestation::where('is_active', true)
+            ->withExists(['prestationUnits as has_price' => fn($q) => $q->whereHas('prices')])
             ->with(['units'])
             ->get();
     }
 
     public function find(int $id): Prestation
     {
-        return Prestation::with(['units'])
+        return Prestation::withExists(['prestationUnits as has_price' => fn($q) => $q->whereHas('prices')])
+            ->with(['units'])
             ->findOrFail($id);
     }
 
@@ -90,13 +94,28 @@ class PrestationService
                 $prestation->units()->detach();
             }
 
+            $this->syncActivationStatus($prestation);
+
             return $prestation->fresh(['units']);
         });
     }
 
     public function toggleStatus(Prestation $prestation, bool $isActive): Prestation
     {
+        if ($isActive && !$prestation->hasAnyPrice()) {
+            throw ValidationException::withMessages([
+                'is_active' => 'Impossible d\'activer une prestation sans tarif.',
+            ]);
+        }
+
         $prestation->update(['is_active' => $isActive]);
+
+        return $prestation->fresh(['units']);
+    }
+
+    public function syncActivationStatus(Prestation $prestation): Prestation
+    {
+        $prestation->update(['is_active' => $prestation->hasAnyPrice()]);
 
         return $prestation->fresh(['units']);
     }

@@ -22,6 +22,7 @@ class PrestationResource extends JsonResource
                 ?? $this->type,
             'description' => $this->description,
             'is_active' => $this->is_active,
+            'has_price' => isset($this->has_price) ? (bool) $this->has_price : $this->hasAnyPrice(),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
 

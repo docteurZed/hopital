@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { LayoutDashboard, LogOut, Users, Building2, GalleryVerticalEnd, ChevronDown, Cake, ShieldAlert, Layers, Cog, Banknote } from 'lucide-vue-next'
+import { LayoutDashboard, LogOut, Users, Building2, GalleryVerticalEnd, ChevronDown, Cake, ShieldAlert, Layers, Cog, Banknote, ClipboardList, Clock3, Activity, ShieldQuestion, Pill } from 'lucide-vue-next'
 import {
     Avatar,
     AvatarFallback,
@@ -53,7 +53,7 @@ const navEntries: NavEntry[] = [
                 name: 'Généraux',
                 routeName: 'admin.settings',
                 icon: Cog,
-                // permission: PermissionEnum.VIEW_HOLIDAYS,
+                permission: PermissionEnum.VIEW_SETTINGS,
             },
             {
                 name: 'Jours fériés',
@@ -61,16 +61,121 @@ const navEntries: NavEntry[] = [
                 icon: Cake,
                 permission: PermissionEnum.VIEW_HOLIDAYS,
             },
+            {
+                name: 'Constantes médicales',
+                routeName: 'admin.constantes',
+                icon: Activity,
+                permission: PermissionEnum.VIEW_CONSTANTES,
+            },
+            {
+                name: 'Informations médicales',
+                routeName: 'admin.medical-infos',
+                icon: ShieldQuestion,
+                permission: PermissionEnum.VIEW_MEDICAL_INFOS,
+            },
+        ],
+    },
+    {
+        type: 'group',
+        key: 'patients',
+        name: 'Patients',
+        items: [
+            {
+                name: 'Patients',
+                routeName: 'admin.patients',
+                icon: Users,
+                permission: PermissionEnum.VIEW_PATIENTS,
+            },
+            {
+                name: 'Passages',
+                routeName: 'admin.visits',
+                icon: ClipboardList,
+                permission: PermissionEnum.VIEW_VISITS,
+            },
         ],
     },
 
-
-    // Groupe repliable
     {
         type: 'group',
-        key: 'organisation',
-        name: 'Organisation',
+        key: 'prise_en_charge',
+        name: 'Prise en charge',
         items: [
+            {
+                name: 'Admission',
+                routeName: 'admin.admission',
+                icon: Clock3,
+                permission: PermissionEnum.CREATE_VISITS,
+            },
+            {
+                name: 'Consultations',
+                routeName: 'admin.consultations',
+                icon: ClipboardList,
+                permission: PermissionEnum.VIEW_VISITS,
+            },
+            {
+                name: 'Laboratoire',
+                routeName: 'admin.laboratory.requests',
+                icon: ClipboardList,
+                permission: PermissionEnum.VIEW_VISITS,
+            },
+            {
+                name: 'Imagerie',
+                routeName: 'admin.imaging.requests',
+                icon: ClipboardList,
+                permission: PermissionEnum.VIEW_VISITS,
+            },
+            {
+                name: 'Soins',
+                routeName: 'admin.care.executions',
+                icon: ClipboardList,
+                permission: PermissionEnum.VIEW_VISITS,
+            },
+            {
+                name: 'Pharmacie',
+                routeName: 'admin.pharmacy.prescriptions',
+                icon: ClipboardList,
+                permission: PermissionEnum.VIEW_VISITS,
+            },
+            {
+                name: 'Ordres',
+                routeName: 'admin.orders',
+                icon: ClipboardList,
+                permission: PermissionEnum.VIEW_VISITS,
+            },
+        ],
+    },
+
+    {
+        type: 'group',
+        key: 'finance',
+        name: 'Finance',
+        items: [
+            {
+                name: 'Facturation',
+                routeName: 'admin.billing.bills',
+                icon: Banknote,
+                permission: PermissionEnum.VIEW_VISITS,
+            },
+            {
+                name: 'Paiements',
+                routeName: 'admin.billing.payments',
+                icon: Banknote,
+                permission: PermissionEnum.VIEW_VISITS,
+            },
+        ],
+    },
+
+    {
+        type: 'group',
+        key: 'administration',
+        name: 'Administration',
+        items: [
+            {
+                name: 'Utilisateurs',
+                routeName: 'admin.users',
+                icon: Users,
+                permission: PermissionEnum.VIEW_USERS,
+            },
             {
                 name: 'Unités',
                 routeName: 'admin.units',
@@ -84,33 +189,17 @@ const navEntries: NavEntry[] = [
                 permission: PermissionEnum.VIEW_PRESTATIONS,
             },
             {
+                name: 'Médicaments',
+                routeName: 'admin.medications',
+                icon: Pill,
+                permission: PermissionEnum.VIEW_VISITS,
+            },
+            {
                 name: 'Assurances',
                 routeName: 'admin.insurances',
                 icon: ShieldAlert,
                 permission: PermissionEnum.VIEW_INSURANCES,
             },
-        ],
-    },
-
-    {
-        type: 'group',
-        key: 'personnel',
-        name: 'Personnel',
-        items: [
-            {
-                name: 'Utilisateurs',
-                routeName: 'admin.users',
-                icon: Users,
-                permission: PermissionEnum.VIEW_USERS,
-            },
-        ],
-    },
-
-    {
-        type: 'group',
-        key: 'tarification',
-        name: 'Tarification',
-        items: [
             {
                 name: 'Tarifs Prestations',
                 routeName: 'admin.prestation-units',
