@@ -22,7 +22,67 @@ class ConsultationExecutionController extends Controller
         return response()->json([
             'status' => true,
             'message' => 'Document de consultation enregistre avec succes',
-            'data' => new ConsultationResourceV2($consultation),
+            'data' => new ConsultationResourceV2($consultation, $this->service->resolveConstanteAbnormalFlags($consultation)),
+        ]);
+    }
+
+    public function complete(Request $request, OrderItem $orderItem): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::COMPLETE_CONSULTATIONS->value);
+
+        $consultation = $this->service->completeConsultation($orderItem, $request->user());
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Consultation terminee avec succes',
+            'data' => new ConsultationResourceV2($consultation, $this->service->resolveConstanteAbnormalFlags($consultation)),
+        ]);
+    }
+
+    public function queue(Request $request): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::VIEW_CONSULTATIONS->value);
+
+        $paginator = $this->service->consultationQueue($request->user(), $request->validate([
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
+            'status' => ['nullable', 'string'],
+        ]));
+
+        return response()->json([
+            'status' => true,
+            'data' => \App\Http\Resources\Admin\OrderItemResource::collection($paginator->items()),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+        ]);
+    }
+
+    public function show(Request $request, OrderItem $orderItem): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::VIEW_CONSULTATIONS->value);
+
+        $item = $this->service->consultationItem($orderItem, $request->user());
+
+        return response()->json([
+            'status' => true,
+            'data' => new \App\Http\Resources\Admin\OrderItemResource($item),
+        ]);
+    }
+
+    public function start(Request $request, OrderItem $orderItem): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::CREATE_CONSULTATIONS->value);
+
+        $item = $this->service->startConsultation($orderItem, $request->user());
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Consultation démarrée avec succès',
+            'data' => new \App\Http\Resources\Admin\OrderItemResource($item),
         ]);
     }
 

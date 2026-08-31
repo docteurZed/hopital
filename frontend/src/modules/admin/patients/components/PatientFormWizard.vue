@@ -302,7 +302,7 @@ function insuranceNameFor(insuranceId: number): string {
 </script>
 
 <template>
-	<div class="mx-auto">
+	<div class="">
 		<div class="flex items-center mb-8">
 			<template v-for="(step, index) in steps" :key="step.key">
 				<button type="button" class="flex flex-col items-center gap-1.5 min-w-[88px]"

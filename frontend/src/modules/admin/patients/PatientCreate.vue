@@ -6,7 +6,12 @@ import { PatientFormWizard } from './components'
 import { usePatients } from '@/composables'
 import { toast } from 'vue-sonner'
 import type { PatientDto } from '@/types'
+import { Button } from '@/components'
+import { ChevronLeft } from 'lucide-vue-next'
+import { useAuthStore } from '@/stores'
+import { PermissionEnum } from '@/types'
 
+const auth = useAuthStore()
 const router = useRouter()
 const { createPatient, validationErrors } = usePatients()
 const submitting = ref(false)
@@ -29,6 +34,12 @@ async function handleSubmit(payload: PatientDto) {
 
 <template>
     <AdminWrapper title="Nouveau patient" :back="{ name: 'admin.patients' }">
+        <template #actions>
+            <Button v-if="auth.can(PermissionEnum.VIEW_PATIENTS)" variant="outline" class="gap-2" @click="router.push({ name: 'admin.patients' })">
+                <ChevronLeft class="w-4 h-4" /> Retour a la liste
+            </Button>
+        </template>
+
         <PatientFormWizard mode="create" :submitting="submitting" :validation-errors="validationErrors"
             @submit="handleSubmit" />
     </AdminWrapper>

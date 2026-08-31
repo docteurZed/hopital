@@ -1,24 +1,26 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import { AdminWrapper, AdminListToolbar, AdminServerPagination } from '../components'
+import { useRoute, useRouter } from 'vue-router'
+import { AdminWrapper, AdminListToolbar, AdminServerPagination, NewEncounterDialog } from '../components'
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Field, FieldError, FieldLabel, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@/components'
-import { ConsultationService, OrderService } from '@/services'
-import type { OrderV2Record } from '@/types'
+import { ConsultationService } from '@/services'
+import { useConstantes, useMedicalInfos } from '@/composables'
 import { formatDate } from '@/lib/utils'
 import { toast } from 'vue-sonner'
-import { Pencil, Plus, Stethoscope, Trash } from 'lucide-vue-next'
+import { Activity, Clock3, Eye, Play, Search, Stethoscope, Trash } from 'lucide-vue-next'
 
 const router = useRouter()
+const route = useRoute()
 const search = ref('')
 const consultations = ref<any[]>([])
 const loading = ref(false)
 const meta = ref({ current_page: 1, last_page: 1, per_page: 10, total: 0 })
 
 const consultationDialogOpen = ref(false)
-const consultationMode = ref<'create' | 'edit' | 'view' | null>(null)
+const consultationMode = ref<'create' | 'edit' | 'view' | 'complete' | null>(null)
 const selectedConsultation = ref<any>(null)
 const submitting = ref(false)
+const constanteAbnormalFlags = ref<Record<string, any>>({})
 
 const form = ref({
     order_item_id: '',
@@ -26,7 +28,7 @@ const form = ref({
     chief_complaint: '',
     history: '',
     physical_exam: '',
-    diagnosis: '',
+    diagnostic: '',
     treatment_plan: '',
 })
 
@@ -37,16 +39,28 @@ const doctors = ref<any[]>([])
 const orderItems = ref<any[]>([])
 const allConstantes = ref<any[]>([])
 const allMedicalInfos = ref<any[]>([])
+const { fetchActiveConstantes, activeConstantes } = useConstantes()
+const { fetchActiveMedicalInfos, activeMedicalInfos } = useMedicalInfos()
 
-const constanteForm = ref({ constante_id: '', value: '', unit: '', normality_status: 'normal' })
-const medicalInfoForm = ref({ medical_info_id: '', value: [] })
+const constanteForm = ref({ constante_id: '', value: '', comment: '' })
+const medicalInfoForm = ref<{ medical_info_id: string; value: string; comment: string }>({
+    medical_info_id: '',
+    value: '',
+    comment: '',
+})
 
 async function fetchConsultations(page = 1) {
     loading.value = true
     try {
-        // À connecter avec le vrai service une fois implémenté
-        consultations.value = []
-        meta.value = { current_page: 1, last_page: 1, per_page: 10, total: 0 }
+        const response = await ConsultationService.queue({ page, per_page: 10 })
+        consultations.value = response.data
+        meta.value = response.meta
+        const selectedOrderItemId = Number(route.query.order_item_id)
+        const selectedItem = consultations.value.find((item) => item.id === selectedOrderItemId)
+        if (selectedItem) {
+            openEdit(selectedItem)
+            router.replace({ query: { ...route.query, order_item_id: undefined } })
+        }
     } catch {
         toast.error('Erreur lors du chargement.')
     } finally {
@@ -63,32 +77,40 @@ function onSearchInput(value: string) {
     if (value.trim() === '') fetchConsultations(1)
 }
 
-function openAdd() {
-    selectedConsultation.value = null
-    consultationMode.value = 'create'
-    form.value = {
-        order_item_id: '',
-        doctor_id: '',
-        chief_complaint: '',
-        history: '',
-        physical_exam: '',
-        diagnosis: '',
-        treatment_plan: '',
+async function startConsultation(item: any) {
+    try {
+        await ConsultationService.start(item.id)
+        toast.success('Consultation démarrée.')
+        router.push({ name: 'admin.consultations.execute', params: { orderItemId: item.id } })
+    } catch {
+        toast.error('Impossible de démarrer la consultation.')
     }
-    constantes.value = []
-    medicalInfos.value = []
-    formErrors.value = {}
-    consultationDialogOpen.value = true
 }
 
 function openEdit(consultation: any) {
-    selectedConsultation.value = consultation
-    consultationMode.value = 'edit'
-    form.value = { ...consultation }
-    constantes.value = consultation.constantes || []
-    medicalInfos.value = consultation.medical_infos || []
-    formErrors.value = {}
-    consultationDialogOpen.value = true
+    router.push({ name: 'admin.consultations.execute', params: { orderItemId: consultation.id } })
+}
+
+async function completeConsultation() {
+    if (!selectedConsultation.value?.id) {
+        toast.error('Erreur: consultation introuvable.')
+        return
+    }
+    if (!form.value.diagnostic) {
+        toast.error('Le diagnostic est obligatoire pour terminer la consultation.')
+        return
+    }
+    submitting.value = true
+    try {
+        await ConsultationService.complete(selectedConsultation.value.id)
+        toast.success('Consultation terminée avec succès.')
+        await fetchConsultations(meta.value.current_page)
+        closeConsultationDialog()
+    } catch (error: any) {
+        toast.error(error.response?.data?.message ?? 'Impossible de terminer la consultation.')
+    } finally {
+        submitting.value = false
+    }
 }
 
 function openView(consultation: any) {
@@ -110,7 +132,7 @@ function addConstante() {
         return
     }
     constantes.value.push({ ...constanteForm.value })
-    constanteForm.value = { constante_id: '', value: '', unit: '', normality_status: 'normal' }
+    constanteForm.value = { constante_id: '', value: '', comment: '' }
 }
 
 function removeConstante(index: number) {
@@ -118,12 +140,12 @@ function removeConstante(index: number) {
 }
 
 function addMedicalInfo() {
-    if (!medicalInfoForm.value.medical_info_id || medicalInfoForm.value.value.length === 0) {
+    if (!medicalInfoForm.value.medical_info_id || medicalInfoForm.value.value === '') {
         toast.error('Remplissez les champs de l\'information médicale.')
         return
     }
-    medicalInfos.value.push({ ...medicalInfoForm.value, value: [...medicalInfoForm.value.value] })
-    medicalInfoForm.value = { medical_info_id: '', value: [] }
+    medicalInfos.value.push({ ...medicalInfoForm.value })
+    medicalInfoForm.value = { medical_info_id: '', value: '', comment: '' }
 }
 
 function removeMedicalInfo(index: number) {
@@ -132,9 +154,22 @@ function removeMedicalInfo(index: number) {
 
 async function submitForm() {
     if (submitting.value) return
+    if (!form.value.order_item_id) {
+        toast.error('Sélectionnez une commande de consultation.')
+        return
+    }
     submitting.value = true
     try {
-        // À connecter avec le vrai service
+        await ConsultationService.save(Number(form.value.order_item_id), {
+            doctor_id: form.value.doctor_id ? Number(form.value.doctor_id) : null,
+            chief_complaint: form.value.chief_complaint || null,
+            history: form.value.history || null,
+            physical_exam: form.value.physical_exam || null,
+            diagnostic: form.value.diagnostic || null,
+            treatment_plan: form.value.treatment_plan || null,
+            constantes: constantes.value,
+            medical_infos: medicalInfos.value,
+        })
         toast.success(consultationMode.value === 'create' ? 'Consultation créée.' : 'Consultation mise à jour.')
         await fetchConsultations()
         closeConsultationDialog()
@@ -145,19 +180,24 @@ async function submitForm() {
     }
 }
 
-onMounted(fetchConsultations)
+onMounted(async () => {
+    allConstantes.value = activeConstantes.value
+    allMedicalInfos.value = activeMedicalInfos.value
+    await Promise.all([fetchActiveConstantes(), fetchActiveMedicalInfos(), fetchConsultations()])
+    allConstantes.value = activeConstantes.value
+    allMedicalInfos.value = activeMedicalInfos.value
+})
 </script>
 
 <template>
     <AdminWrapper title="Consultations">
         <template #actions>
+            <NewEncounterDialog module-type="consultation" trigger-label="Nouvelle consultation" @created="(payload) => router.push({ name: 'admin.consultations.execute', params: { orderItemId: payload.orderItemId } })" />
             <AdminListToolbar
                 :search="search"
                 placeholder="Patient, diagnostic..."
-                action-label="Nouvelle consultation"
                 @update:search="onSearchInput"
                 @search="submitSearch"
-                @action="openAdd"
             />
         </template>
 
@@ -169,17 +209,31 @@ onMounted(fetchConsultations)
                 <p class="text-2xl font-bold leading-none">{{ meta.total }}</p>
                 <p class="text-xs text-muted-foreground">Total</p>
             </div>
+            <div class="rounded-2xl border bg-card p-4 flex flex-col gap-1">
+                <div class="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950 flex items-center justify-center mb-1">
+                    <Clock3 class="w-4 h-4 text-amber-600" />
+                </div>
+                <p class="text-2xl font-bold leading-none text-amber-600">{{ consultations.filter((item) => item.workflow_status === 'ready').length }}</p>
+                <p class="text-xs text-muted-foreground">En attente</p>
+            </div>
+            <div class="rounded-2xl border bg-card p-4 flex flex-col gap-1">
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center mb-1">
+                    <Activity class="w-4 h-4 text-emerald-600" />
+                </div>
+                <p class="text-2xl font-bold leading-none text-emerald-600">{{ consultations.filter((item) => item.workflow_status === 'in_progress').length }}</p>
+                <p class="text-xs text-muted-foreground">En cours</p>
+            </div>
         </div>
 
-        <div class="rounded-2xl border overflow-hidden">
+        <div class="rounded-2xl border overflow-hidden shadow-sm">
             <Table>
                 <TableHeader>
                     <TableRow class="bg-muted/20 hover:bg-muted/20 border-b">
-                        <TableHead>Motif</TableHead>
-                        <TableHead>Diagnostic</TableHead>
-                        <TableHead>Médecin</TableHead>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Actions</TableHead>
+                        <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">Patient</TableHead>
+                        <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">Prestation</TableHead>
+                        <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">Statut</TableHead>
+                        <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">Arrivée</TableHead>
+                        <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">Actions</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -191,18 +245,25 @@ onMounted(fetchConsultations)
                         </TableRow>
                     </template>
                     <template v-else>
-                        <TableRow v-for="consultation in consultations" :key="consultation.id" class="group border-b hover:bg-muted/10">
-                            <TableCell class="font-medium">{{ consultation.chief_complaint }}</TableCell>
-                            <TableCell><span class="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">{{ consultation.diagnosis || '—' }}</span></TableCell>
-                            <TableCell>{{ consultation.doctor?.name }}</TableCell>
-                            <TableCell class="text-xs text-muted-foreground">{{ consultation.created_at ? new Date(consultation.created_at).toLocaleDateString('fr') : '—' }}</TableCell>
-                            <TableCell class="space-x-2">
-                                <Button size="sm" variant="outline" @click="openView(consultation)">Voir</Button>
-                                <Button size="sm" variant="outline" @click="openEdit(consultation)"><Pencil class="w-4 h-4" /></Button>
+                        <TableRow v-for="consultation in consultations" :key="consultation.id" class="group border-b border-border/50 hover:bg-muted/10 transition-colors">
+                            <TableCell>
+                                <div class="flex items-center gap-2">
+                                    <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center"><span class="text-xs font-bold text-primary">{{ consultation.order?.visit?.patient?.full_name?.slice(0, 2).toUpperCase() ?? '—' }}</span></div>
+                                    <p class="text-sm font-semibold">{{ consultation.order?.visit?.patient?.full_name || consultation.order?.visit?.patient?.name || 'Patient' }}</p>
+                                </div>
+                            </TableCell>
+                            <TableCell class="text-sm">{{ consultation.prestation_unit?.prestation?.name || 'Consultation' }}</TableCell>
+                            <TableCell><span class="inline-flex rounded-full px-2 py-1 text-xs font-medium" :class="consultation.workflow_status === 'in_progress' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'">{{ consultation.workflow_status === 'in_progress' ? 'En cours' : 'En attente' }}</span></TableCell>
+                            <TableCell class="text-xs text-muted-foreground">{{ consultation.order?.visit?.arrival_at ? new Date(consultation.order.visit.arrival_at).toLocaleDateString('fr') : '—' }}</TableCell>
+                            <TableCell>
+                                <div class="flex items-center gap-0.5">
+                                    <Button v-if="consultation.workflow_status === 'ready'" variant="ghost" size="icon" class="h-8 w-8" title="Prendre en charge" @click="startConsultation(consultation)"><Play class="w-3.5 h-3.5" /></Button>
+                                    <Button v-else variant="ghost" size="icon" class="h-8 w-8" title="Ouvrir le dossier" @click="openEdit(consultation)"><Eye class="w-3.5 h-3.5" /></Button>
+                                </div>
                             </TableCell>
                         </TableRow>
                         <TableRow v-if="consultations.length === 0">
-                            <TableCell colspan="5" class="text-center text-muted-foreground py-8">Aucune consultation trouvée.</TableCell>
+                            <TableCell colspan="5" class="text-center py-6 text-muted-foreground"><div class="flex flex-col items-center gap-2"><div class="w-12 h-12 rounded-2xl bg-muted/60 flex items-center justify-center"><Search class="w-6 h-6 opacity-30" /></div><p>Aucune consultation trouvée.</p></div></TableCell>
                         </TableRow>
                     </template>
                 </TableBody>
@@ -220,7 +281,7 @@ onMounted(fetchConsultations)
                 <div v-if="consultationMode !== 'view'" class="space-y-4">
                     <div class="grid grid-cols-2 gap-4">
                         <Field>
-                            <FieldLabel>Ordre</FieldLabel>
+                            <FieldLabel>Commande</FieldLabel>
                             <Select v-model="form.order_item_id" :disabled="consultationMode === 'edit'">
                                 <SelectTrigger>
                                     <SelectValue placeholder="Sélectionner..." />
@@ -261,8 +322,8 @@ onMounted(fetchConsultations)
 
                     <Field>
                         <FieldLabel>Diagnostic</FieldLabel>
-                        <Textarea v-model="form.diagnosis" placeholder="Diagnostic établi..." />
-                        <FieldError v-if="formErrors.diagnosis">{{ formErrors.diagnosis }}</FieldError>
+                        <Textarea v-model="form.diagnostic" placeholder="Diagnostic établi..." />
+                        <FieldError v-if="formErrors.diagnostic">{{ formErrors.diagnostic }}</FieldError>
                     </Field>
 
                     <Field>
@@ -273,9 +334,19 @@ onMounted(fetchConsultations)
                     <div class="border-t pt-4">
                         <h3 class="font-semibold mb-3">Constantes vitales</h3>
                         <div class="space-y-2 mb-3">
-                            <div v-for="(c, idx) in constantes" :key="idx" class="flex justify-between items-center bg-muted/30 p-2 rounded text-sm">
-                                <span>{{ c.value }} {{ c.unit }}</span>
-                                <Button size="sm" variant="outline" @click="removeConstante(idx)"><Trash class="w-3 h-3" /></Button>
+                            <div v-for="(c, idx) in constantes" :key="idx" class="flex justify-between items-center p-2 rounded text-sm" :class="{
+                                'bg-red-100 dark:bg-red-900/30': constanteAbnormalFlags[c.id]?.abnormal,
+                                'bg-green-100 dark:bg-green-900/30': constanteAbnormalFlags[c.id]?.abnormal === false,
+                                'bg-muted/30': constanteAbnormalFlags[c.id]?.abnormal === null,
+                            }">
+                                <span>
+                                    {{ c.constante?.name || c.constante_id }} : {{ c.value }}
+                                    <span v-if="constanteAbnormalFlags[c.id]?.abnormal" class="text-xs text-red-600 dark:text-red-400 ml-2">(Hors norme)</span>
+                                    <span v-if="constanteAbnormalFlags[c.id]?.reference_min !== null" class="text-xs text-muted-foreground ml-2">
+                                        ({{ constanteAbnormalFlags[c.id].reference_min }} - {{ constanteAbnormalFlags[c.id].reference_max }})
+                                    </span>
+                                </span>
+                                <Button v-if="consultationMode === 'edit'" size="sm" variant="outline" @click="removeConstante(idx)"><Trash class="w-3 h-3" /></Button>
                             </div>
                         </div>
                         <div class="flex gap-2 mb-2">
@@ -288,7 +359,6 @@ onMounted(fetchConsultations)
                                 </SelectContent>
                             </Select>
                             <Input v-model="constanteForm.value" type="number" placeholder="Valeur" class="w-20" />
-                            <Input v-model="constanteForm.unit" placeholder="Unité" class="w-16" />
                             <Button @click="addConstante" size="sm">Ajouter</Button>
                         </div>
                     </div>
@@ -297,7 +367,7 @@ onMounted(fetchConsultations)
                         <h3 class="font-semibold mb-3">Informations médicales</h3>
                         <div class="space-y-2 mb-3 max-h-32 overflow-y-auto">
                             <div v-for="(mi, idx) in medicalInfos" :key="idx" class="flex justify-between items-center bg-muted/30 p-2 rounded text-sm">
-                                <span>{{ mi.medical_info_id }}: {{ mi.value.join(', ') }}</span>
+                                <span>{{ mi.medical_info?.label || mi.medical_info_id }}: {{ Array.isArray(mi.value) ? mi.value.join(', ') : mi.value }}</span>
                                 <Button size="sm" variant="outline" @click="removeMedicalInfo(idx)"><Trash class="w-3 h-3" /></Button>
                             </div>
                         </div>
@@ -307,7 +377,7 @@ onMounted(fetchConsultations)
                                     <SelectValue placeholder="Info médicale..." />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem v-for="mi in allMedicalInfos" :key="mi.id" :value="mi.id">{{ mi.name }}</SelectItem>
+                                    <SelectItem v-for="mi in allMedicalInfos" :key="mi.id" :value="mi.id">{{ mi.label }}</SelectItem>
                                 </SelectContent>
                             </Select>
                             <Input v-model="medicalInfoForm.value" placeholder="Valeur" class="flex-1" />
@@ -323,7 +393,7 @@ onMounted(fetchConsultations)
                     </div>
                     <div>
                         <p class="text-xs text-muted-foreground">Diagnostic</p>
-                        <p class="font-semibold">{{ selectedConsultation?.diagnosis }}</p>
+                        <p class="font-semibold">{{ selectedConsultation?.diagnostic }}</p>
                     </div>
                     <div>
                         <p class="text-xs text-muted-foreground">Antécédents</p>
@@ -341,7 +411,9 @@ onMounted(fetchConsultations)
 
                 <DialogFooter v-if="consultationMode !== 'view'">
                     <Button variant="outline" @click="closeConsultationDialog">Annuler</Button>
-                    <Button :disabled="submitting" @click="submitForm">Enregistrer</Button>
+                    <Button v-if="consultationMode === 'edit'" :disabled="submitting" variant="outline" @click="submitForm">Enregistrer le brouillon</Button>
+                    <Button v-if="consultationMode === 'edit'" :disabled="submitting || !form.diagnostic" @click="completeConsultation">Terminer la consultation</Button>
+                    <Button v-else :disabled="submitting" @click="submitForm">Enregistrer</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

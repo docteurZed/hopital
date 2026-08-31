@@ -15,6 +15,7 @@ export interface Prestations {
     code: string
     name: string
     type: PrestationType | null
+    module_type?: string | null
     description: string | ''
     units?: Array<{ id: number; code: string; name: string; type: UnitType | null }>
     is_active: boolean
@@ -29,7 +30,7 @@ export interface PrestationDto {
     type: PrestationType | null
     description: string | ''
     is_active: boolean
-    unit_ids: number[] | []
+    unit_ids: number[]
 }
 
 export interface PrestationListQuery {

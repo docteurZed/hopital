@@ -27,6 +27,9 @@ class LaboratoryResultResource extends JsonResource
                         'value' => $item->value,
                         'unit' => $item->unit,
                         'normal_range' => $item->normal_range,
+                        'reference_min' => $item->reference_min !== null ? (float) $item->reference_min : null,
+                        'reference_max' => $item->reference_max !== null ? (float) $item->reference_max : null,
+                        'reference_text' => $item->reference_text,
                         'is_abnormal' => (bool) $item->is_abnormal,
                         'comment' => $item->comment,
                     ];

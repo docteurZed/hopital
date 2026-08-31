@@ -122,15 +122,7 @@ export function useUsers() {
 
         try {
             await UsersService.delete(id)
-            users.value = users.value.filter((u) => u.id !== id)
-            meta.value = {
-                ...meta.value,
-                total: Math.max(0, meta.value.total - 1),
-            }
-            stats.value = {
-                ...stats.value,
-                total: Math.max(0, stats.value.total - 1),
-            }
+            await fetchUsers({ page: 1 })
         } catch (e: any) {
             error.value = 'Erreur lors de la suppression'
             throw e

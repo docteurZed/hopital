@@ -40,7 +40,7 @@ class Visit extends Model
     {
         $year = now()->format('Y');
         $last = self::query()
-            ->where('reference', 'like', "VIS-{$year}-%")
+            ->where('reference', 'like', "ADM-{$year}-%")
             ->lockForUpdate()
             ->orderByDesc('id')
             ->value('reference');
@@ -53,7 +53,7 @@ class Visit extends Model
             }
         }
 
-        return sprintf('VIS-%s-%04d', $year, $next);
+        return sprintf('ADM-%s-%04d', $year, $next);
     }
 
     public function patient()

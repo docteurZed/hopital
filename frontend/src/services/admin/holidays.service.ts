@@ -3,6 +3,16 @@ import type { PaginationMeta, Holidays, HolidayDto, HolidayListQuery } from '@/t
 
 const RESOURCE = '/admin/holidays'
 
+interface HolidayListStats {
+    total: number
+}
+
+interface HolidayListPayload {
+    data?: unknown
+    meta?: PaginationMeta
+    stats?: HolidayListStats | null
+}
+
 function unwrapCollection<T>(payload: any): T[] {
     if (Array.isArray(payload)) return payload as T[]
     if (Array.isArray(payload?.data)) return payload.data as T[]
@@ -15,10 +25,10 @@ function unwrapItem<T>(payload: any): T {
 
 export const HolidaysService = {
     async getAll(params: HolidayListQuery = {}, signal?: AbortSignal) {
-        const response = await api.get<any>(RESOURCE, {
+        const response = (await api.get<any>(RESOURCE, {
             params,
             signal,
-        })
+        })) as unknown as HolidayListPayload
 
         return {
             data: unwrapCollection<Holidays>(response?.data),

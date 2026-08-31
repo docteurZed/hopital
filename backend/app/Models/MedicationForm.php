@@ -8,11 +8,10 @@ class MedicationForm extends Model
 {
     protected $fillable = [
         'name',
-        'code',
     ];
 
-    public function strengths()
+    public function medications()
     {
-        return $this->hasMany(MedicationStrength::class);
+        return $this->hasMany(Medication::class);
     }
 }

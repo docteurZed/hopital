@@ -103,7 +103,7 @@ export function usePatients() {
 
         try {
             await PatientsService.delete(id)
-            patients.value = patients.value.filter((p) => p.id !== id)
+            await fetchPatients({ page: 1 })
         } catch (e: any) {
             error.value = 'Erreur lors de la suppression'
             throw e

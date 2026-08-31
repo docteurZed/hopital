@@ -9,8 +9,7 @@ class PrescriptionItem extends Model
     protected $fillable = [
         'prescription_id',
         'medication_id',
-        'medication_strength_id',
-        'medication_route_id',
+        'medication_name',
         'quantity',
         'dosage',
         'frequency',
@@ -35,13 +34,9 @@ class PrescriptionItem extends Model
         return $this->belongsTo(Medication::class);
     }
 
-    public function strength()
+    public function orderItem()
     {
-        return $this->belongsTo(MedicationStrength::class, 'medication_strength_id');
+        return $this->hasOne(OrderItem::class);
     }
 
-    public function route()
-    {
-        return $this->belongsTo(MedicationRoute::class, 'medication_route_id');
-    }
 }

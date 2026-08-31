@@ -8,13 +8,13 @@ use App\Http\Requests\Admin\OrderStoreRequest;
 use App\Http\Requests\Admin\OrderUpdateRequest;
 use App\Http\Resources\Admin\OrderResource;
 use App\Models\Order;
-use App\Services\Admin\OrderWorkflowService;
+use App\Services\Admin\OrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class OrderController extends Controller
 {
-    public function __construct(private readonly OrderWorkflowService $orderService) {}
+    public function __construct(private readonly OrderService $orderService) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -24,7 +24,7 @@ class OrderController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
             'visit_id' => ['nullable', 'integer', 'exists:visits,id'],
-            'destination_unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'status' => ['nullable', 'string'],
             'type' => ['nullable', 'string'],
         ]);

@@ -20,12 +20,15 @@ const props = defineProps<{
             />
         </Transition>
 
-        <Sidebar
-            :sidebar-open="sidebarOpen"
-            :mobile-open="mobileSidebarOpen"
-            @toggle-sidebar="sidebarOpen = !sidebarOpen"
-            @close="mobileSidebarOpen = false"
-        />
+        <Transition name="sidebar">
+            <Sidebar
+                v-if="sidebarOpen || mobileSidebarOpen"
+                :sidebar-open="sidebarOpen"
+                :mobile-open="mobileSidebarOpen"
+                @toggle-sidebar="sidebarOpen = !sidebarOpen"
+                @close="mobileSidebarOpen = false"
+            />
+        </Transition>
 
         <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
             <Header
@@ -61,5 +64,37 @@ const props = defineProps<{
     font-size: clamp(1rem, 2vw, 1.2rem);
     letter-spacing: -0.03em;
     color: var(--color-foreground);
+}
+
+.sidebar-enter-active,
+.sidebar-leave-active {
+    transition:
+        opacity 220ms ease,
+        transform 300ms ease;
+}
+
+.sidebar-enter-from,
+.sidebar-leave-to {
+    opacity: 0;
+    transform: translateX(-100%);
+}
+
+@media (min-width: 1024px) {
+    .sidebar-enter-active,
+    .sidebar-leave-active {
+        flex: 0 0 auto;
+        overflow: hidden;
+        transition:
+            width 300ms ease,
+            opacity 220ms ease,
+            transform 300ms ease;
+    }
+
+    .sidebar-enter-from,
+    .sidebar-leave-to {
+        width: 0 !important;
+        opacity: 0;
+        transform: translateX(-12px);
+    }
 }
 </style>

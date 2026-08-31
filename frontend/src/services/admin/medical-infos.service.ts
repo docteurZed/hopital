@@ -3,6 +3,18 @@ import type { PaginationMeta, MedicalInfos, MedicalInfosDto, MedicalInfosListQue
 
 const RESOURCE = '/admin/medical-infos'
 
+interface MedicalInfoListStats {
+    total: number
+    active: number
+    inactive: number
+}
+
+interface MedicalInfoListPayload {
+    data?: unknown
+    meta?: PaginationMeta
+    stats?: MedicalInfoListStats | null
+}
+
 function unwrapCollection<T>(payload: any): T[] {
     if (Array.isArray(payload)) return payload as T[]
     if (Array.isArray(payload?.data)) return payload.data as T[]
@@ -15,10 +27,10 @@ function unwrapItem<T>(payload: any): T {
 
 export const MedicalInfosService = {
     async getAll(params: MedicalInfosListQuery = {}, signal?: AbortSignal) {
-        const response = await api.get<any>(RESOURCE, {
+        const response = (await api.get<any>(RESOURCE, {
             params,
             signal,
-        })
+        })) as unknown as MedicalInfoListPayload
 
         return {
             data: unwrapCollection<MedicalInfos>(response?.data),

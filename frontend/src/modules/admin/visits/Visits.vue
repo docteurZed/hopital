@@ -5,15 +5,15 @@ import { useAuthStore } from '@/stores'
 import { PermissionEnum } from '@/types'
 import { AdminListToolbar, AdminServerPagination, AdminWrapper } from '../components'
 import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components'
-import { usePatientFlow } from '@/composables'
-import { VISIT_V2_STATUS_LABELS } from '@/types'
+import { useVisits } from '@/composables'
+import { VISIT_STATUS_LABELS } from '@/types'
 import { formatDate } from '@/lib/utils'
-import { Clock3, ClockAlert, ClockPlus, Eye, X } from 'lucide-vue-next'
+import { Clock3, ClockAlert, ClockPlus, Eye, Search, Trash, X } from 'lucide-vue-next'
 
 const auth = useAuthStore()
 const router = useRouter()
 
-const { visits, fetchVisits, loadingVisits, visitsMeta, visitStats, visitQuery, closeVisit, cancelVisit } = usePatientFlow()
+const { visits, fetchVisits, loadingVisits, visitsMeta, visitStats, visitQuery, closeVisit, cancelVisit } = useVisits()
 const search = ref('')
 
 function submitSearch() {
@@ -40,7 +40,7 @@ onMounted(async () => {
 </script>
 
 <template>
-    <AdminWrapper title="Passages">
+    <AdminWrapper title="Admissions">
         <template #actions>
             <AdminListToolbar :search="search" placeholder="Référence, patient, téléphone..."
                 action-label="Nouvelle admission" @update:search="onSearchInput" @search="submitSearch"
@@ -101,19 +101,19 @@ onMounted(async () => {
                             <TableCell>{{ visit.patient?.full_name ?? '—' }}</TableCell>
                             <TableCell>{{ visit.arrival_at ? formatDate(visit.arrival_at, true) : '—' }}</TableCell>
                             <TableCell>
-                                <Badge variant="outline">{{ VISIT_V2_STATUS_LABELS[visit.status] }}</Badge>
+                                <Badge variant="outline">{{ VISIT_STATUS_LABELS[visit.status] }}</Badge>
                             </TableCell>
                             <TableCell class="space-x-2" @click.stop>
                                 <Button v-if="auth.can(PermissionEnum.VIEW_VISITS)" variant="ghost" size="icon"
                                     class="h-8 w-8" @click="openVisit(visit.id)" title="Voir">
                                     <Eye class="w-3.5 h-3.5" />
                                 </Button>
-                                <Button v-if="auth.can(PermissionEnum.COMPLETE_VISITS)" variant="ghost" size="icon"
+                                <Button v-if="auth.can(PermissionEnum.COMPLETE_VISITS) && !['completed', 'cancelled'].includes(visit.status)" variant="ghost" size="icon"
                                     class="h-8 w-8 text-yellow-500" @click="closeVisit(visit.id)" title="Clôturer">
                                     <X class="w-3.5 h-3.5" />
                                 </Button>
 
-                                <Button v-if="auth.can(PermissionEnum.UPDATE_VISITS)" variant="ghost" size="icon"
+                                <Button v-if="auth.can(PermissionEnum.UPDATE_VISITS) && !['completed', 'cancelled'].includes(visit.status)" variant="ghost" size="icon"
                                     class="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                                     @click="cancelVisit(visit.id)" title="Supprimer">
                                     <Trash class="w-3.5 h-3.5" />

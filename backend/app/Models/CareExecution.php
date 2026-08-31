@@ -15,6 +15,12 @@ class CareExecution extends Model
         'started_at',
         'completed_at',
         'details',
+        'dose',
+        'has_incident',
+        'incident_notes',
+        'cancelled_by',
+        'cancelled_at',
+        'cancellation_reason',
     ];
 
     public function casts(): array
@@ -24,6 +30,8 @@ class CareExecution extends Model
             'planned_at' => 'datetime',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
+            'has_incident' => 'boolean',
+            'cancelled_at' => 'datetime',
         ];
     }
 
@@ -35,5 +43,10 @@ class CareExecution extends Model
     public function provider()
     {
         return $this->belongsTo(User::class, 'provider_id');
+    }
+
+    public function cancelledBy()
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 }

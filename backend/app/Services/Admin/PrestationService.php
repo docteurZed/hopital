@@ -2,6 +2,8 @@
 
 namespace App\Services\Admin;
 
+use App\Enums\ModuleTypeEnum;
+use App\Enums\PrestationTypeEnum;
 use App\Models\Prestation;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +71,7 @@ class PrestationService
         return DB::transaction(function () use ($data) {
             $unitIds = $data['unit_ids'] ?? [];
             unset($data['unit_ids']);
+            $data['module_type'] = $this->moduleTypeFor($data['type'] ?? null);
 
             $prestation = Prestation::create($data);
 
@@ -85,6 +88,9 @@ class PrestationService
         return DB::transaction(function () use ($data, $prestation) {
             $unitIds = $data['unit_ids'] ?? [];
             unset($data['unit_ids']);
+            if (array_key_exists('type', $data)) {
+                $data['module_type'] = $this->moduleTypeFor($data['type']);
+            }
 
             $prestation->update($data);
 
@@ -123,5 +129,17 @@ class PrestationService
     public function delete(Prestation $prestation): bool
     {
         return (bool) $prestation->delete();
+    }
+
+    private function moduleTypeFor(?string $type): string
+    {
+        return match ($type) {
+            PrestationTypeEnum::CONSULTATION->value => ModuleTypeEnum::CONSULTATION->value,
+            PrestationTypeEnum::LABORATOIRE->value => ModuleTypeEnum::LABORATORY->value,
+            PrestationTypeEnum::IMAGERIE->value => ModuleTypeEnum::IMAGING->value,
+            PrestationTypeEnum::SOIN->value, PrestationTypeEnum::CHIRURGIE->value => ModuleTypeEnum::CARE->value,
+            PrestationTypeEnum::HOSPITALISATION->value => ModuleTypeEnum::HOSPITALIZATION->value,
+            default => ModuleTypeEnum::NONE->value,
+        };
     }
 }

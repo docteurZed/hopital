@@ -11,7 +11,7 @@ class OrderItem extends Model
     protected $fillable = [
         'order_id',
         'prestation_unit_id',
-        'quantity',
+        'prescription_item_id',
         'workflow_status',
         'billing_status',
         'performed_by',
@@ -27,7 +27,6 @@ class OrderItem extends Model
             'billing_status' => BillingStatusEnum::class,
             'performed_at' => 'datetime',
             'cancelled_at' => 'datetime',
-            'quantity' => 'decimal:2',
         ];
     }
 
@@ -39,6 +38,11 @@ class OrderItem extends Model
     public function prestationUnit()
     {
         return $this->belongsTo(PrestationUnit::class);
+    }
+
+    public function prescriptionItem()
+    {
+        return $this->belongsTo(PrescriptionItem::class);
     }
 
     public function performer()
@@ -64,6 +68,11 @@ class OrderItem extends Model
     public function careExecution()
     {
         return $this->hasOne(CareExecution::class);
+    }
+
+    public function hospitalization()
+    {
+        return $this->hasOne(Hospitalization::class);
     }
 
     public function laboratorySpecimens()

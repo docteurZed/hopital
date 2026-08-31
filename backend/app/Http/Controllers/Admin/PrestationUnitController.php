@@ -10,6 +10,7 @@ use App\Models\PrestationUnit;
 use App\Services\Admin\PrestationUnitService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class PrestationUnitController extends Controller
 {
@@ -23,7 +24,10 @@ class PrestationUnitController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
             'search' => ['nullable', 'string', 'max:255'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            'priced_only' => ['nullable', Rule::in([0, 1, '0', '1', true, false, 'true', 'false'])],
         ]);
+        $filters['priced_only'] = filter_var($filters['priced_only'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         $result = $this->prestationService->paginate($filters);
         $paginator = $result['paginator'];

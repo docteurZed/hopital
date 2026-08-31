@@ -15,8 +15,6 @@ export function useHolidays() {
     })
     const stats = ref({
         total: 0,
-        active: 0,
-        inactive: 0,
     })
     const query = ref<HolidayListQuery>({
         page: 1,
@@ -100,7 +98,7 @@ export function useHolidays() {
 
         try {
             await HolidaysService.delete(id)
-            holidays.value = holidays.value.filter((p) => p.id !== id)
+            await fetchHolidays({ page: 1 })
         } catch (e: any) {
             error.value = 'Erreur lors de la suppression'
             throw e

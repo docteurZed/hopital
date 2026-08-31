@@ -20,6 +20,7 @@ class PrestationResource extends JsonResource
             'name' => $this->name,
             'type' => $this->type?->value
                 ?? $this->type,
+            'module_type' => $this->module_type?->value ?? $this->module_type,
             'description' => $this->description,
             'is_active' => $this->is_active,
             'has_price' => isset($this->has_price) ? (bool) $this->has_price : $this->hasAnyPrice(),
@@ -35,6 +36,7 @@ class PrestationResource extends JsonResource
                     ->pluck('id')
                     ->all()
             ),
+            'exam_parameters' => ExamParameterResource::collection($this->whenLoaded('examParameters')),
         ];
     }
 }

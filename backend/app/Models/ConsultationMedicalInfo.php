@@ -10,6 +10,7 @@ class ConsultationMedicalInfo extends Model
         'consultation_id',
         'medical_info_id',
         'value',
+        'comment',
     ];
 
     public function casts(): array

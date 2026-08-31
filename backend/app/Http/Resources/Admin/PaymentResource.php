@@ -26,6 +26,17 @@ class PaymentResource extends JsonResource
             'allocations' => PaymentAllocationResource::collection($this->whenLoaded('allocations')),
             'insurance' => new InsuranceResource($this->whenLoaded('insurance')),
             'recorder' => new UserResource($this->whenLoaded('recorder')),
+            'visit' => $this->whenLoaded('visit', fn () => [
+                'id' => $this->visit?->id,
+                'patient' => $this->visit?->relationLoaded('patient') ? [
+                    'id' => $this->visit->patient?->id,
+                    'full_name' => $this->visit->patient?->full_name,
+                ] : null,
+            ]),
+            'billing' => $this->whenLoaded('billing', fn () => $this->billing ? [
+                'id' => $this->billing->id,
+                'reference' => $this->billing->reference,
+            ] : null),
         ];
     }
 }

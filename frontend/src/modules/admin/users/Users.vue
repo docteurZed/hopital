@@ -21,9 +21,8 @@ import {
     Eye,
     Pencil,
     Search,
-    Stethoscope,
     Trash,
-    User,
+    Users,
     UserCheck,
     UserX,
 } from 'lucide-vue-next'
@@ -39,7 +38,6 @@ const authStore = useAuthStore()
 const {
     users,
     loading,
-    error,
     fetchUsers,
     deleteUser,
     toggleUserStatus,
@@ -61,7 +59,6 @@ const columns = [
 const tableSearch = ref('')
 
 onMounted(async () => {
-    // Attendre que l'utilisateur soit chargé si ce n'est pas déjà fait
     if (authStore.loadingUser) {
         await authStore.loadUser()
     }
@@ -182,7 +179,7 @@ async function confirmToggleStatus() {
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
             <div class="rounded-2xl border bg-card p-4 flex flex-col gap-1">
                 <div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-1">
-                    <User class="w-4 h-4 text-slate-500" />
+                    <Users class="w-4 h-4 text-slate-500" />
                 </div>
                 <p class="text-2xl font-bold leading-none">{{ stats.total }}</p>
                 <p class="text-xs text-muted-foreground">Total</p>
@@ -206,7 +203,7 @@ async function confirmToggleStatus() {
 
             <div class="rounded-2xl border bg-card p-4 flex flex-col gap-1">
                 <div class="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-950 flex items-center justify-center mb-1">
-                    <Stethoscope class="w-4 h-4 text-teal-600" />
+                    <Users class="w-4 h-4 text-teal-600" />
                 </div>
                 <p class="text-2xl font-bold leading-none text-teal-600">{{ stats.clinical }}</p>
                 <p class="text-xs text-muted-foreground">Clinique</p>

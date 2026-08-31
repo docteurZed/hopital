@@ -17,7 +17,7 @@ class DispensationResourceV2 extends JsonResource
             'notes' => $this->notes,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
-            'prescription' => new PrescriptionResourceV2($this->whenLoaded('prescription')),
+            'prescription' => new PrescriptionResource($this->whenLoaded('prescription')),
             'dispenser' => new UserResource($this->whenLoaded('dispenser')),
             'items' => $this->whenLoaded('items', function () {
                 return $this->items->map(function ($item) {
@@ -29,6 +29,7 @@ class DispensationResourceV2 extends JsonResource
                         'prescription_item' => $item->relationLoaded('prescriptionItem') ? [
                             'id' => $item->prescriptionItem?->id,
                             'medication_id' => $item->prescriptionItem?->medication_id,
+                            'medication_name' => $item->prescriptionItem?->medication_name,
                             'dosage' => $item->prescriptionItem?->dosage,
                             'frequency' => $item->prescriptionItem?->frequency,
                             'duration' => $item->prescriptionItem?->duration,

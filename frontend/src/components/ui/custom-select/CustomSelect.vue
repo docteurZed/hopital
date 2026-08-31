@@ -9,6 +9,7 @@ import {
     CommandList,
 } from '@/components/ui/command'
 import { PopoverContent } from '@/components/ui/popover'
+import { PopoverClose } from 'reka-ui'
 import { Check } from 'lucide-vue-next'
 
 interface Option {
@@ -153,17 +154,24 @@ watch(
 
                     <template v-for="(options, group) in groupedOptions" :key="group">
                         <CommandGroup :heading="group || undefined">
-                            <CommandItem v-for="option in options" :key="option.value" :value="option.label"
-                                :disabled="option.disabled" @select="() => toggleValue(option.value)">
-                                <Check class="mr-2 h-4 w-4" :class="isSelected(option.value)
-                                        ? 'opacity-100'
-                                        : 'opacity-0'
-                                    " />
+                            <template v-for="option in options" :key="option.value">
+                                <CommandItem v-if="multiple" :value="option.label" :disabled="option.disabled" @select="() => toggleValue(option.value)">
+                                    <Check class="mr-2 h-4 w-4" :class="isSelected(option.value) ? 'opacity-100' : 'opacity-0'" />
 
-                                <slot name="option" :option="option">
-                                    {{ option.label }}
-                                </slot>
-                            </CommandItem>
+                                    <slot name="option" :option="option">
+                                        {{ option.label }}
+                                    </slot>
+                                </CommandItem>
+                                <PopoverClose v-else as-child>
+                                    <CommandItem :value="option.label" :disabled="option.disabled" @select="() => toggleValue(option.value)">
+                                        <Check class="mr-2 h-4 w-4" :class="isSelected(option.value) ? 'opacity-100' : 'opacity-0'" />
+
+                                        <slot name="option" :option="option">
+                                            {{ option.label }}
+                                        </slot>
+                                    </CommandItem>
+                                </PopoverClose>
+                            </template>
                         </CommandGroup>
                     </template>
                 </template>

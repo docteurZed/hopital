@@ -88,9 +88,17 @@ function attachInterceptors(client: AxiosInstance) {
 
             if (!error.response) {
                 message = 'Serveur injoignable.'
+            } else if (status === 403) {
+                message = 'Vous n\'êtes pas autorisé à accéder à cette ressource.'
+            } else if (status === 401) {
+                message = 'Authentification requise.'
             } else if (status === 422) {
-                message = 'Erreur de validation.'
                 errors = error.response.data?.errors
+                message = Object.values(errors ?? {})
+                    .flat()
+                    .find((errorMessage): errorMessage is string => typeof errorMessage === 'string')
+                    ?? error.response.data?.message
+                    ?? 'Erreur de validation.'
             } else {
                 message = error.response.data?.message || 'Erreur interne du serveur.'
             }

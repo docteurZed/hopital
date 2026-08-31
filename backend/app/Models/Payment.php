@@ -11,6 +11,7 @@ class Payment extends Model
     protected $fillable = [
         'visit_id',
         'billing_id',
+        'cash_session_id',
         'reference',
         'amount',
         'payer_type',
@@ -67,6 +68,11 @@ class Payment extends Model
     public function billing()
     {
         return $this->belongsTo(Billing::class);
+    }
+
+    public function cashSession()
+    {
+        return $this->belongsTo(CashSession::class);
     }
 
     public function insurance()

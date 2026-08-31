@@ -32,15 +32,12 @@ import {
     Eye,
     Group,
     Hash,
-    ListPlus,
     Pencil,
     Plus,
     Save,
     Search,
     Shield,
     ShieldAlert,
-    ShieldCheck,
-    ShieldX,
     ToggleRight,
     Trash,
     X,
@@ -151,8 +148,6 @@ function onOptionInputKeydown(e: KeyboardEvent) {
     }
 }
 
-// Si on bascule vers un type qui n'a pas besoin d'options, on les vide
-// (évite d'envoyer des options orphelines pour un type "text" par ex.)
 watch(() => form.value.type, (newType) => {
     if (!typeRequiresOptions(newType)) {
         form.value.options = []
@@ -354,7 +349,7 @@ onMounted(async () => {
     <AdminWrapper title="Informations médicales">
         <template #actions>
             <AdminListToolbar :search="tableSearch" placeholder="Nom, Code, Numéro..."
-                action-label="Ajouter une information médicale" @update:search="onSearchInput" @search="submitSearch"
+                action-label="Ajouter une information médicale" :permission="PermissionEnum.CREATE_MEDICAL_INFOS" @update:search="onSearchInput" @search="submitSearch"
                 @action="openAdd" />
         </template>
 
@@ -369,7 +364,7 @@ onMounted(async () => {
 
             <div class="rounded-2xl border bg-card p-4 flex flex-col gap-1">
                 <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center mb-1">
-                    <ShieldCheck class="w-4 h-4 text-emerald-600" />
+                    <ShieldAlert class="w-4 h-4 text-emerald-600" />
                 </div>
                 <p class="text-2xl font-bold leading-none text-emerald-500">{{ stats.active }}</p>
                 <p class="text-xs text-muted-foreground">Actives</p>
@@ -377,7 +372,7 @@ onMounted(async () => {
 
             <div class="rounded-2xl border bg-card p-4 flex flex-col gap-1">
                 <div class="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950 flex items-center justify-center mb-1">
-                    <ShieldX class="w-4 h-4 text-rose-500" />
+                    <ShieldAlert class="w-4 h-4 text-rose-500" />
                 </div>
                 <p class="text-2xl font-bold leading-none text-rose-500">{{ stats.inactive }}</p>
                 <p class="text-xs text-muted-foreground">Inactives</p>
@@ -390,9 +385,6 @@ onMounted(async () => {
                     <TableRow class="bg-muted/20 hover:bg-muted/20 border-b">
                         <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">
                             Information médicale
-                        </TableHead>
-                        <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">
-                            Code
                         </TableHead>
                         <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">
                             Type
@@ -427,13 +419,13 @@ onMounted(async () => {
                                     </div>
                                     <div>
                                         <p class="text-sm font-semibold">{{ row.label }}</p>
+                                        <p class="text-[10px] text-muted-foreground">
+                                            <code class="bg-muted px-1.5 py-0.5 rounded font-mono">
+                                                {{ row.code }}
+                                            </code>
+                                        </p>
                                     </div>
                                 </div>
-                            </TableCell>
-
-                            <TableCell>
-                                <code
-                                    class="text-xs bg-muted px-2 py-0.5 rounded font-mono text-muted-foreground">{{ row.code }}</code>
                             </TableCell>
 
                             <TableCell class="text-sm text-muted-foreground">
@@ -473,7 +465,7 @@ onMounted(async () => {
                         </TableRow>
 
                         <TableRow v-if="medicalInfos.length === 0">
-                            <TableCell :colspan="5" class="text-center py-4 text-muted-foreground">
+                            <TableCell :colspan="4" class="text-center py-4 text-muted-foreground">
                                 <div class="flex flex-col items-center gap-2">
                                     <div class="w-12 h-12 rounded-2xl bg-muted/60 flex items-center justify-center">
                                         <Search class="w-6 h-6 opacity-30" />
@@ -495,7 +487,7 @@ onMounted(async () => {
 
     <!-- Dialog unique : create / edit / view -->
     <Dialog v-model:open="medicalInfoDialogOpen">
-        <DialogContent class="max-w-4xl w-full h-[90vh] overflow-y-auto">
+        <DialogContent class="sm:max-w-3xl w-full h-[90vh] overflow-y-auto">
             <DialogHeader>
                 <DialogTitle class="text-base">
                     {{ medicalInfoDialogMode === 'create'
@@ -700,7 +692,7 @@ onMounted(async () => {
     </Dialog>
 
     <Dialog v-model:open="deleteDialogOpen">
-        <DialogContent class="max-w-sm">
+        <DialogContent class="sm:max-w-sm">
             <DialogHeader>
                 <DialogTitle class="text-base">Supprimer cette prestation ?</DialogTitle>
                 <DialogDescription class="text-sm leading-relaxed">

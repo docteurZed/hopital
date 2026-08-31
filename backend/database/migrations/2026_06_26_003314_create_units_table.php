@@ -19,7 +19,10 @@ return new class extends Migration
             $table->enum('type', UnitTypeEnum::values());
 
             $table->string('name');
+            $table->string('code')->nullable();
             $table->text('description')->nullable();
+            $table->string('color', 20)->nullable();
+            $table->string('icon', 50)->nullable();
 
             $table->boolean('is_active')->default(true);
 

@@ -12,6 +12,9 @@ class LaboratoryResultItem extends Model
         'value',
         'unit',
         'normal_range',
+        'reference_min',
+        'reference_max',
+        'reference_text',
         'is_abnormal',
         'comment',
     ];
@@ -20,6 +23,8 @@ class LaboratoryResultItem extends Model
     {
         return [
             'is_abnormal' => 'boolean',
+            'reference_min' => 'decimal:4',
+            'reference_max' => 'decimal:4',
         ];
     }
 

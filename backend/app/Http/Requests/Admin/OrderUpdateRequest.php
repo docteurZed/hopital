@@ -22,7 +22,7 @@ class OrderUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'destination_unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
             'priority' => ['nullable', Rule::in(OrderPriorityEnum::values())],
             'status' => ['nullable', Rule::in(OrderStatusEnum::values())],
             'notes' => ['nullable', 'string'],

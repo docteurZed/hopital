@@ -26,7 +26,7 @@ export interface PrestationUnitPrice {
 export interface PrestationUnits {
 	id: number
 	unit?: { id: number; code: string; name: string; type: UnitType | null } | null
-	prestation?: { id: number; code: string; name: string } | null
+	prestation?: { id: number; code: string; name: string; type?: string | null; module_type?: string | null } | null
 	validity: number
 	prices?: PrestationUnitPrice[]
 	created_at?: string
@@ -50,7 +50,9 @@ export interface PrestationUnitListQuery {
 	page?: number
 	per_page?: number
 	search?: string
+    unit_id?: number | null
     without_price?: boolean
+    priced_only?: boolean
 }
 
 export const PRICE_CONTEXT_LABELS: Record<PriceContext, string> = {

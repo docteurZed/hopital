@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ModuleTypeEnum;
 use App\Enums\PrestationTypeEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -13,6 +14,7 @@ class Prestation extends Model
         'code',
         'name',
         'type',
+        'module_type',
         'description',
         'is_active',
     ];
@@ -21,6 +23,7 @@ class Prestation extends Model
     {
         return [
             'type' => PrestationTypeEnum::class,
+            'module_type' => ModuleTypeEnum::class,
             'is_active' => 'boolean',
         ];
     }
@@ -70,6 +73,11 @@ class Prestation extends Model
     public function prestationUnits()
     {
         return $this->hasMany(PrestationUnit::class);
+    }
+
+    public function examParameters()
+    {
+        return $this->hasMany(ExamParameter::class)->orderBy('sort_order');
     }
 
     public function hasAnyPrice(): bool

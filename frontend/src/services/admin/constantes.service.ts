@@ -3,6 +3,18 @@ import type { PaginationMeta, Constantes, ConstanteDto, ConstanteListQuery } fro
 
 const RESOURCE = '/admin/constantes'
 
+interface ConstanteListStats {
+    total: number
+    active: number
+    inactive: number
+}
+
+interface ConstanteListPayload {
+    data?: unknown
+    meta?: PaginationMeta
+    stats?: ConstanteListStats | null
+}
+
 function unwrapCollection<T>(payload: any): T[] {
     if (Array.isArray(payload)) return payload as T[]
     if (Array.isArray(payload?.data)) return payload.data as T[]
@@ -18,7 +30,7 @@ export const ConstantesService = {
         const response = await api.get<any>(RESOURCE, {
             params,
             signal,
-        })
+        }) as unknown as ConstanteListPayload
 
         return {
             data: unwrapCollection<Constantes>(response?.data),

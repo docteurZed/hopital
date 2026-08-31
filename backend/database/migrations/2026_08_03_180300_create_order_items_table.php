@@ -13,15 +13,32 @@ return new class extends Migration
     {
         Schema::create('order_items', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('order_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('prestation_unit_id')->constrained('prestation_units')->restrictOnDelete();
+            $table->foreignId('order_id')
+                ->constrained()
+                ->cascadeOnDelete();
+            $table->foreignId('prestation_unit_id')
+                ->constrained('prestation_units')
+                ->restrictOnDelete();
+
             $table->decimal('quantity', 10, 2)->default(1);
-            $table->enum('workflow_status', ['created', 'waiting_payment', 'waiting_insurance', 'ready', 'in_progress', 'completed', 'cancelled'])->default('created');
-            $table->enum('billing_status', ['unpaid', 'partially_paid', 'paid', 'exempted'])->default('unpaid');
-            $table->foreignId('performed_by')->nullable()->constrained('users')->nullOnDelete();
+
+            $table->enum('workflow_status', [
+                'created', 'waiting_payment', 'waiting_insurance',
+                'ready', 'in_progress', 'completed', 'cancelled'
+            ])->default('created');
+
+            // null tant que l'item n'a pas encore ete integre a une facture
+            $table->string('billing_status')->nullable()->default(null);
+
+            $table->foreignId('performed_by')
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
+
+            $table->text('notes')->nullable();
+
             $table->timestamp('performed_at')->nullable();
             $table->timestamp('cancelled_at')->nullable();
-            $table->text('notes')->nullable();
             $table->timestamps();
 
             $table->index(['order_id', 'workflow_status']);

@@ -22,7 +22,7 @@ class LaboratorySpecimenResource extends JsonResource
             'notes' => $this->notes,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
-            'visit' => new VisitResourceV2($this->whenLoaded('visit')),
+            'visit' => new VisitResource($this->whenLoaded('visit')),
             'collector' => new UserResource($this->whenLoaded('collector')),
             'order_items' => OrderItemResource::collection($this->whenLoaded('orderItems')),
         ];

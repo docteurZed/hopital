@@ -101,6 +101,7 @@ export function usePrestationUnits() {
 
         try {
             await PrestationUnitsService.deletePrice(prestationUnitId, priceId)
+            await fetchPrestationUnits({ page: 1 })
         } catch {
             error.value = 'Erreur lors de la suppression du tarif'
             throw new Error('delete_price_failed')

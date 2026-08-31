@@ -8,8 +8,11 @@ import { AdminWrapper } from '../components'
 import { UserFormWizard } from './components'
 import { useUserEditorData, useUsers } from '@/composables'
 import { UsersService } from '@/services'
+import { useAuthStore } from '@/stores'
+import { PermissionEnum } from '@/types'
 
 const route = useRoute()
+const auth = useAuthStore()
 const router = useRouter()
 const userId = Number(route.params.id)
 
@@ -59,8 +62,8 @@ async function submit(payload: any) {
 <template>
     <AdminWrapper title="Modifier un personnel">
         <template #actions>
-            <Button variant="outline" class="gap-2" @click="router.push({ name: 'admin.users' })">
-                <ChevronLeft class="w-4 h-4" /> Retour a la liste
+            <Button v-if="auth.can(PermissionEnum.VIEW_USERS)" variant="outline" class="gap-2" @click="router.push({ name: 'admin.users' })">
+                <ChevronLeft class="w-4 h-4" /> Retour à la liste
             </Button>
         </template>
 

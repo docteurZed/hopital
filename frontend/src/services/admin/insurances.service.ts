@@ -3,6 +3,18 @@ import type { PaginationMeta, Insurances, InsuranceDto, InsuranceListQuery } fro
 
 const RESOURCE = '/admin/insurances'
 
+interface InsuranceListStats {
+    total: number
+    active: number
+    inactive: number
+}
+
+interface InsuranceListPayload {
+    data?: unknown
+    meta?: PaginationMeta
+    stats?: InsuranceListStats | null
+}
+
 function unwrapCollection<T>(payload: any): T[] {
     if (Array.isArray(payload)) return payload as T[]
     if (Array.isArray(payload?.data)) return payload.data as T[]
@@ -15,10 +27,10 @@ function unwrapItem<T>(payload: any): T {
 
 export const InsurancesService = {
     async getAll(params: InsuranceListQuery = {}, signal?: AbortSignal) {
-        const response = await api.get<any>(RESOURCE, {
+        const response = (await api.get<any>(RESOURCE, {
             params,
             signal,
-        })
+        })) as unknown as InsuranceListPayload
 
         return {
             data: unwrapCollection<Insurances>(response?.data),

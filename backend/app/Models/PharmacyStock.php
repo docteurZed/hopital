@@ -7,24 +7,26 @@ use Illuminate\Database\Eloquent\Model;
 class PharmacyStock extends Model
 {
     protected $fillable = [
-        'unit_id',
         'medication_id',
-        'medication_strength_id',
+        'unit_id',
+        'batch_number',
+        'expiry_date',
         'quantity_on_hand',
-        'reorder_level',
+        'unit_cost',
+        'unit_price',
+        'received_at',
+        'notes',
     ];
 
     public function casts(): array
     {
         return [
+            'expiry_date' => 'date',
             'quantity_on_hand' => 'decimal:2',
-            'reorder_level' => 'decimal:2',
+            'unit_cost' => 'decimal:2',
+            'unit_price' => 'decimal:2',
+            'received_at' => 'datetime',
         ];
-    }
-
-    public function unit()
-    {
-        return $this->belongsTo(Unit::class);
     }
 
     public function medication()
@@ -32,13 +34,8 @@ class PharmacyStock extends Model
         return $this->belongsTo(Medication::class);
     }
 
-    public function medicationStrength()
+    public function unit()
     {
-        return $this->belongsTo(MedicationStrength::class);
-    }
-
-    public function movements()
-    {
-        return $this->hasMany(StockMovement::class);
+        return $this->belongsTo(Unit::class);
     }
 }

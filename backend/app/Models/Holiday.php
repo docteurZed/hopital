@@ -17,5 +17,12 @@ class Holiday extends Model
             'date' => 'date',
         ];
     }
+
+    public static function isHoliday(\Carbon\Carbon $date): bool
+    {
+        return self::query()
+            ->whereDate('date', $date->toDateString())
+            ->exists();
+    }
 }
 

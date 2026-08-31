@@ -1,3 +1,5 @@
-export { default as LaboratoryRequests } from './LaboratoryRequests.vue'
 export { default as LaboratorySpecimens } from './LaboratorySpecimens.vue'
 export { default as LaboratoryResults } from './LaboratoryResults.vue'
+export { default as LaboratoryExecute } from './LaboratoryExecute.vue'
+export { default as LaboratoryCollectionExecute } from './LaboratoryCollectionExecute.vue'
+export { default as LaboratoryResultView } from './LaboratoryResultView.vue'

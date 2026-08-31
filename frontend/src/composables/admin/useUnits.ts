@@ -128,7 +128,7 @@ export function useUnits() {
 
         try {
             await UnitsService.delete(id)
-            units.value = units.value.filter((u) => u.id !== id)
+            await fetchUnits({ page: 1 })
         } catch (e: any) {
             error.value = 'Erreur lors de la suppression'
             throw e

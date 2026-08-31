@@ -14,7 +14,6 @@ return new class extends Migration
         Schema::create('medication_forms', function (Blueprint $table) {
             $table->id();
             $table->string('name')->unique();
-            $table->string('code')->nullable()->unique();
             $table->timestamps();
         });
     }

@@ -56,4 +56,62 @@ export enum PermissionEnum {
 
     CASHIER_CREATE_VISITS = 'caissier créer passages',
     CASHIER_VIEW_HISTORY = 'caissier voir historique',
+
+    VIEW_BILLINGS = 'voir les factures',
+    CREATE_BILLINGS = 'émettre les factures',
+    CANCEL_BILLINGS = 'annuler les factures',
+    RECORD_PAYMENTS = 'encaisser les paiements',
+
+    MANAGE_CASH_SESSIONS = 'gérer sa caisse',
+    RECEIVE_CASH_REMITTANCES = 'réceptionner les versements de caisse',
+
+    VIEW_LABORATORY = 'voir le laboratoire',
+    CREATE_LABORATORY = 'saisir les analyses',
+    VALIDATE_LABORATORY_RESULTS = 'valider les résultats de laboratoire',
+
+    VIEW_IMAGING = 'voir l\'imagerie',
+    CREATE_IMAGING = 'saisir les comptes-rendus d\'imagerie',
+    VALIDATE_IMAGING_REPORTS = 'valider les comptes-rendus d\'imagerie',
+
+    VIEW_CARE = 'voir les soins',
+    CREATE_CARE = 'réaliser les soins',
+
+    VIEW_HOSPITALIZATIONS = 'voir les hospitalisations',
+    MANAGE_HOSPITALIZATIONS = 'gérer les hospitalisations',
+
+    VIEW_PHARMACY_STOCK = 'voir le stock pharmacie',
+    MANAGE_PHARMACY_STOCK = 'gérer le stock pharmacie',
+    DISPENSE_MEDICATIONS = 'dispenser les médicaments',
+
+    VIEW_CONSUMABLES = 'voir les consommables',
+    CREATE_CONSUMABLES = 'créer les consommables',
+    UPDATE_CONSUMABLES = 'modifier les consommables',
+    DELETE_CONSUMABLES = 'supprimer les consommables',
+    MANAGE_CONSUMABLE_STOCK = 'gérer le stock de consommables',
+    ISSUE_CONSUMABLES = 'délivrer des consommables',
+
+    VIEW_MEDICATIONS = 'voir les médicaments',
+    CREATE_MEDICATIONS = 'créer les médicaments',
+    UPDATE_MEDICATIONS = 'modifier les médicaments',
+    DELETE_MEDICATIONS = 'supprimer les médicaments',
+
+    VIEW_MEDICATION_CATEGORIES = 'voir les catégories de médicaments',
+    CREATE_MEDICATION_CATEGORIES = 'créer les catégories de médicaments',
+    UPDATE_MEDICATION_CATEGORIES = 'modifier les catégories de médicaments',
+    DELETE_MEDICATION_CATEGORIES = 'supprimer les catégories de médicaments',
+
+    VIEW_MEDICATION_DCIS = 'voir les DCIs de médicaments',
+    CREATE_MEDICATION_DCIS = 'créer les DCIs de médicaments',
+    UPDATE_MEDICATION_DCIS = 'modifier les DCIs de médicaments',
+    DELETE_MEDICATION_DCIS = 'supprimer les DCIs de médicaments',
+
+    VIEW_MEDICATION_FORMS = 'voir les formes de médicaments',
+    CREATE_MEDICATION_FORMS = 'créer les formes de médicaments',
+    UPDATE_MEDICATION_FORMS = 'modifier les formes de médicaments',
+    DELETE_MEDICATION_FORMS = 'supprimer les formes de médicaments',
+
+    VIEW_MEDICATION_ROUTES = 'voir les voies d\'administration des médicaments',
+    CREATE_MEDICATION_ROUTES = 'créer les voies d\'administration des médicaments',
+    UPDATE_MEDICATION_ROUTES = 'modifier les voies d\'administration des médicaments',
+    DELETE_MEDICATION_ROUTES = 'supprimer les voies d\'administration des médicaments',
 }

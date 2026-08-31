@@ -6,7 +6,6 @@ enum OrderPriorityEnum: string
 {
     case ROUTINE = 'routine';
     case URGENT = 'urgent';
-    case STAT = 'stat';
 
     public static function values(): array
     {

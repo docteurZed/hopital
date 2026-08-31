@@ -8,6 +8,5 @@ class MedicationRoute extends Model
 {
     protected $fillable = [
         'name',
-        'code',
     ];
 }

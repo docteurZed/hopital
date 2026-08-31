@@ -29,6 +29,16 @@ class PrestationUnitService
             });
         }
 
+        if (!empty($filters['unit_id'])) {
+            $query->where('unit_id', (int) $filters['unit_id']);
+        }
+
+        // N'expose que les prestations facturables (au moins un tarif configuré), ex: pour
+        // la création de commandes qui seront facturées.
+        if (!empty($filters['priced_only'])) {
+            $query->has('prices');
+        }
+
         $perPage = (int) ($filters['per_page'] ?? 10);
         $paginator = $query->paginate($perPage, ['*'], 'page', (int) ($filters['page'] ?? 1));
 

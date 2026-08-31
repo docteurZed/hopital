@@ -8,16 +8,22 @@ class MedicationCategory extends Model
 {
     protected $fillable = [
         'name',
-        'code',
-        'description',
-        'is_active',
+        'parent_id',
     ];
 
-    public function casts(): array
+    public function parent()
     {
-        return [
-            'is_active' => 'boolean',
-        ];
+        return $this->belongsTo(MedicationCategory::class, 'parent_id');
+    }
+
+    public function children()
+    {
+        return $this->hasMany(MedicationCategory::class, 'parent_id');
+    }
+
+    public function dcis()
+    {
+        return $this->hasMany(MedicationDci::class, 'medication_category_id');
     }
 
     public function medications()

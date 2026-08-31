@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Enums\OrderPriorityEnum;
 use App\Enums\OrderStatusEnum;
-use App\Enums\OrderTypeEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -12,9 +11,7 @@ class Order extends Model
 {
     protected $fillable = [
         'visit_id',
-        'parent_order_id',
         'unit_id',
-        'requested_by',
         'reference',
         'priority',
         'status',
@@ -24,7 +21,6 @@ class Order extends Model
     public function casts(): array
     {
         return [
-            'type' => OrderTypeEnum::class,
             'priority' => OrderPriorityEnum::class,
             'status' => OrderStatusEnum::class,
         ];
@@ -64,24 +60,9 @@ class Order extends Model
         return $this->belongsTo(Visit::class);
     }
 
-    public function parentOrder()
-    {
-        return $this->belongsTo(self::class, 'parent_order_id');
-    }
-
-    public function childOrders()
-    {
-        return $this->hasMany(self::class, 'parent_order_id');
-    }
-
     public function unit()
     {
         return $this->belongsTo(Unit::class, 'unit_id');
-    }
-
-    public function requester()
-    {
-        return $this->belongsTo(User::class, 'requested_by');
     }
 
     public function items()

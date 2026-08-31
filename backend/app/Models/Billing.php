@@ -10,16 +10,22 @@ class Billing extends Model
 {
     protected $fillable = [
         'visit_id',
+        'insurance_id',
         'reference',
         'status',
-        'issued_at',
         'total_amount',
         'patient_amount',
         'insurance_amount',
         'paid_amount',
         'balance_due',
+        'patient_balance_due',
+        'insurance_balance_due',
         'created_by',
         'notes',
+        'issued_at',
+        'cancelled_at',
+        'cancelled_by',
+        'cancellation_reason',
     ];
 
     public function casts(): array
@@ -27,11 +33,14 @@ class Billing extends Model
         return [
             'status' => BillingDocumentStatusEnum::class,
             'issued_at' => 'datetime',
+            'cancelled_at' => 'datetime',
             'total_amount' => 'decimal:2',
             'patient_amount' => 'decimal:2',
             'insurance_amount' => 'decimal:2',
             'paid_amount' => 'decimal:2',
             'balance_due' => 'decimal:2',
+            'patient_balance_due' => 'decimal:2',
+            'insurance_balance_due' => 'decimal:2',
         ];
     }
 
@@ -48,7 +57,7 @@ class Billing extends Model
     {
         $year = now()->format('Y');
         $last = self::query()
-            ->where('reference', 'like', "BIL-{$year}-%")
+            ->where('reference', 'like', "FACT-{$year}-%")
             ->lockForUpdate()
             ->orderByDesc('id')
             ->value('reference');
@@ -61,7 +70,7 @@ class Billing extends Model
             }
         }
 
-        return sprintf('BIL-%s-%05d', $year, $next);
+        return sprintf('FACT-%s-%05d', $year, $next);
     }
 
     public function visit()
@@ -72,6 +81,11 @@ class Billing extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function cancelledBy()
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
     }
 
     public function items()

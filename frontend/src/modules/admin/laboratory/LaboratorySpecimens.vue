@@ -1,242 +1,47 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { AdminServerPagination, AdminWrapper, AdminListToolbar } from '../components'
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Field, FieldLabel, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components'
+import { computed, onMounted, ref } from 'vue'
+import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Field, FieldLabel, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components'
+import { AdminListToolbar, AdminServerPagination, AdminWrapper } from '../components'
 import { LaboratoryService } from '@/services'
 import type { LaboratorySpecimenRecord, PaginationMeta } from '@/types'
+import { CheckCircle, Clock3, Droplets, Eye, Search } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
-import { Pencil, Plus, Droplets, CheckCircle, Clock } from 'lucide-vue-next'
 
 const search = ref('')
 const specimens = ref<LaboratorySpecimenRecord[]>([])
-const meta = ref<PaginationMeta>({ current_page: 1, last_page: 1, per_page: 10, total: 0 })
 const loading = ref(false)
+const meta = ref<PaginationMeta>({ current_page: 1, last_page: 1, per_page: 10, total: 0 })
+const selected = ref<LaboratorySpecimenRecord | null>(null)
+const dialogOpen = ref(false)
+const status = ref('')
+const updating = ref(false)
+const statusLabels: Record<string, string> = { collected: 'Collecté', received: 'Reçu', in_analysis: 'En analyse', completed: 'Terminé', rejected: 'Rejeté', cancelled: 'Annulé' }
+const collectedCount = computed(() => specimens.value.filter((item) => item.status === 'collected').length)
+const analysisCount = computed(() => specimens.value.filter((item) => ['received', 'in_analysis'].includes(item.status)).length)
 
-const specimenDialogOpen = ref(false)
-const specimenMode = ref<'create' | 'edit' | 'view' | null>(null)
-const selectedSpecimen = ref<any>(null)
-const submitting = ref(false)
-
-const form = ref({
-    visit_id: '',
-    order_item_id: '',
-    type: 'Sang',
-    collection_date: new Date().toISOString().split('T')[0],
-    collected_by: '',
-    notes: '',
-})
-
-const formErrors = ref<Record<string, string>>({})
-
-async function fetchSpecimens(page = 1) {
+async function fetchSpecimens(page = 1, perPage = meta.value.per_page) {
     loading.value = true
-    try {
-        const response = await LaboratoryService.getSpecimens({ page, per_page: meta.value.per_page, search: search.value })
-        specimens.value = response.data || []
-        meta.value = response.meta || { current_page: 1, last_page: 1, per_page: 10, total: 0 }
-    } catch {
-        toast.error('Erreur lors du chargement.')
-    } finally {
-        loading.value = false
-    }
+    try { const response = await LaboratoryService.getSpecimens({ page, per_page: perPage, search: search.value.trim() || undefined }); specimens.value = response.data; meta.value = response.meta }
+    catch (error: any) { toast.error(error?.message ?? 'Impossible de charger les prélèvements.') }
+    finally { loading.value = false }
 }
-
-function submitSearch() {
-    fetchSpecimens(1)
+function openStatus(specimen: LaboratorySpecimenRecord) { selected.value = specimen; status.value = specimen.status; dialogOpen.value = true }
+async function updateStatus() {
+    if (!selected.value || !status.value) return
+    updating.value = true
+    try { await LaboratoryService.updateSpecimenStatus(selected.value.id, { status: status.value }); dialogOpen.value = false; await fetchSpecimens(meta.value.current_page); toast.success('Statut du prélèvement mis à jour.') }
+    catch (error: any) { toast.error(error?.message ?? 'Impossible de mettre à jour le prélèvement.') }
+    finally { updating.value = false }
 }
-
-function onSearchInput(value: string) {
-    search.value = value
-    if (value.trim() === '') fetchSpecimens(1)
-}
-
-function openAdd() {
-    selectedSpecimen.value = null
-    specimenMode.value = 'create'
-    form.value = {
-        visit_id: '',
-        order_item_id: '',
-        type: 'Sang',
-        collection_date: new Date().toISOString().split('T')[0],
-        collected_by: '',
-        notes: '',
-    }
-    formErrors.value = {}
-    specimenDialogOpen.value = true
-}
-
-function openEdit(specimen: any) {
-    selectedSpecimen.value = specimen
-    specimenMode.value = 'edit'
-    form.value = { ...specimen }
-    formErrors.value = {}
-    specimenDialogOpen.value = true
-}
-
-function openView(specimen: any) {
-    selectedSpecimen.value = specimen
-    specimenMode.value = 'view'
-    specimenDialogOpen.value = true
-}
-
-function closeSpecimenDialog() {
-    specimenDialogOpen.value = false
-    specimenMode.value = null
-    selectedSpecimen.value = null
-    submitting.value = false
-}
-
-async function submitForm() {
-    if (submitting.value) return
-    submitting.value = true
-    try {
-        // À connecter avec le vrai service
-        toast.success(specimenMode.value === 'create' ? 'Prélèvement créé.' : 'Prélèvement mis à jour.')
-        await fetchSpecimens()
-        closeSpecimenDialog()
-    } catch {
-        toast.error('Une erreur est survenue.')
-    } finally {
-        submitting.value = false
-    }
-}
-
-const specimenTypes = ['Sang', 'Urine', 'Salive', 'Selles', 'Autre']
-const statuses = {
-    pending: { label: 'En attente', color: 'bg-yellow-100 text-yellow-700', icon: Clock },
-    collected: { label: 'Collecté', color: 'bg-blue-100 text-blue-700', icon: Droplets },
-    processed: { label: 'Traité', color: 'bg-green-100 text-green-700', icon: CheckCircle },
-}
-
 onMounted(fetchSpecimens)
 </script>
 
 <template>
     <AdminWrapper title="Laboratoire - Prélèvements">
-        <template #actions>
-            <AdminListToolbar
-                :search="search"
-                placeholder="Référence, type..."
-                action-label="Nouveau prélèvement"
-                @update:search="onSearchInput"
-                @search="submitSearch"
-                @action="openAdd"
-            />
-        </template>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-            <div class="rounded-2xl border bg-card p-4 flex flex-col gap-1">
-                <div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-1">
-                    <Droplets class="w-4 h-4 text-slate-500" />
-                </div>
-                <p class="text-2xl font-bold leading-none">{{ meta.total }}</p>
-                <p class="text-xs text-muted-foreground">Total</p>
-            </div>
-        </div>
-
-        <div class="rounded-2xl border overflow-hidden">
-            <Table>
-                <TableHeader>
-                    <TableRow class="bg-muted/20 hover:bg-muted/20 border-b">
-                        <TableHead>Référence</TableHead>
-                        <TableHead>Passage</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Statut</TableHead>
-                        <TableHead>Date collecte</TableHead>
-                        <TableHead>Actions</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    <template v-if="loading">
-                        <TableRow v-for="i in 5" :key="i" class="animate-pulse border-b">
-                            <TableCell v-for="col in 6" :key="col">
-                                <div class="h-4 bg-muted rounded-full" :style="{ width: Math.random() * 40 + 40 + '%' }" />
-                            </TableCell>
-                        </TableRow>
-                    </template>
-                    <template v-else>
-                        <TableRow v-for="specimen in specimens" :key="specimen.id" class="group border-b hover:bg-muted/10">
-                            <TableCell class="font-medium">{{ specimen.reference }}</TableCell>
-                            <TableCell><code class="text-xs bg-muted px-2 py-1 rounded">{{ specimen.visit_id }}</code></TableCell>
-                            <TableCell>{{ specimen.type || '—' }}</TableCell>
-                            <TableCell>
-                                <span v-if="specimen.status" class="text-xs px-2 py-1 rounded" :class="statuses[specimen.status as keyof typeof statuses]?.color || 'bg-gray-100'">
-                                    {{ statuses[specimen.status as keyof typeof statuses]?.label || specimen.status }}
-                                </span>
-                            </TableCell>
-                            <TableCell class="text-xs text-muted-foreground">{{ specimen.collection_date ? new Date(specimen.collection_date).toLocaleDateString('fr') : '—' }}</TableCell>
-                            <TableCell class="space-x-2">
-                                <Button size="sm" variant="outline" @click="openView(specimen)">Voir</Button>
-                                <Button size="sm" variant="outline" @click="openEdit(specimen)"><Pencil class="w-4 h-4" /></Button>
-                            </TableCell>
-                        </TableRow>
-                        <TableRow v-if="specimens.length === 0">
-                            <TableCell colspan="6" class="text-center text-muted-foreground py-8">Aucun prélèvement trouvé.</TableCell>
-                        </TableRow>
-                    </template>
-                </TableBody>
-            </Table>
-        </div>
-
-        <AdminServerPagination :meta="meta" @change="fetchSpecimens" />
-
-        <Dialog v-model:open="specimenDialogOpen">
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>{{ specimenMode === 'create' ? 'Nouveau prélèvement' : specimenMode === 'edit' ? 'Modifier le prélèvement' : 'Détails du prélèvement' }}</DialogTitle>
-                </DialogHeader>
-                <div v-if="specimenMode !== 'view'" class="space-y-4">
-                    <div class="grid grid-cols-2 gap-4">
-                        <Field>
-                            <FieldLabel>Passage</FieldLabel>
-                            <Input v-model="form.visit_id" type="number" placeholder="ID du passage" />
-                        </Field>
-                        <Field>
-                            <FieldLabel>Type</FieldLabel>
-                            <Select v-model="form.type">
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Sélectionner..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem v-for="type in specimenTypes" :key="type" :value="type">{{ type }}</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </Field>
-                    </div>
-                    <div class="grid grid-cols-2 gap-4">
-                        <Field>
-                            <FieldLabel>Date de collecte</FieldLabel>
-                            <Input v-model="form.collection_date" type="date" />
-                        </Field>
-                        <Field>
-                            <FieldLabel>Collecté par</FieldLabel>
-                            <Input v-model="form.collected_by" placeholder="Nom du collecteur" />
-                        </Field>
-                    </div>
-                    <Field>
-                        <FieldLabel>Notes</FieldLabel>
-                        <Input v-model="form.notes" placeholder="Notes supplémentaires..." />
-                    </Field>
-                </div>
-                <div v-else class="space-y-2">
-                    <div>
-                        <p class="text-xs text-muted-foreground">Référence</p>
-                        <p class="font-semibold">{{ selectedSpecimen?.reference }}</p>
-                    </div>
-                    <div>
-                        <p class="text-xs text-muted-foreground">Type</p>
-                        <p>{{ selectedSpecimen?.type }}</p>
-                    </div>
-                    <div>
-                        <p class="text-xs text-muted-foreground">Date de collecte</p>
-                        <p>{{ selectedSpecimen?.collection_date ? new Date(selectedSpecimen.collection_date).toLocaleDateString('fr') : '—' }}</p>
-                    </div>
-                </div>
-                <DialogFooter v-if="specimenMode !== 'view'">
-                    <Button variant="outline" @click="closeSpecimenDialog">Annuler</Button>
-                    <Button :disabled="submitting" @click="submitForm">Enregistrer</Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <template #actions><AdminListToolbar :search="search" placeholder="Patient, référence, échantillon..." @update:search="(value) => search = value" @search="() => fetchSpecimens(1)" @clear="() => { search = ''; fetchSpecimens() }" /></template>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6"><div class="rounded-2xl border bg-card p-4"><Droplets class="mb-2 w-4 h-4 text-slate-500"/><p class="text-2xl font-bold">{{ meta.total }}</p><p class="text-xs text-muted-foreground">Prélèvements</p></div><div class="rounded-2xl border bg-card p-4"><Clock3 class="mb-2 w-4 h-4 text-amber-600"/><p class="text-2xl font-bold text-amber-600">{{ collectedCount }}</p><p class="text-xs text-muted-foreground">Collectés</p></div><div class="rounded-2xl border bg-card p-4"><CheckCircle class="mb-2 w-4 h-4 text-emerald-600"/><p class="text-2xl font-bold text-emerald-600">{{ analysisCount }}</p><p class="text-xs text-muted-foreground">En analyse</p></div></div>
+        <div class="rounded-2xl border overflow-hidden shadow-sm"><Table><TableHeader><TableRow class="bg-muted/20"><TableHead>Patient</TableHead><TableHead>Échantillon</TableHead><TableHead>Examens</TableHead><TableHead>Collecté par</TableHead><TableHead>Statut</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody><template v-if="loading"><TableRow v-for="item in 6" :key="item" class="animate-pulse"><TableCell v-for="column in 6" :key="column"><div class="h-4 bg-muted rounded"/></TableCell></TableRow></template><template v-else><TableRow v-for="specimen in specimens" :key="specimen.id" class="hover:bg-muted/10"><TableCell><p class="font-medium">{{ specimen.visit?.patient?.full_name ?? `Admission #${specimen.visit_id}` }}</p><code class="text-xs text-muted-foreground">{{ specimen.reference }}</code></TableCell><TableCell>{{ specimen.type ?? '—' }}<p class="text-xs text-muted-foreground">{{ specimen.container ?? 'Contenant non renseigné' }}</p></TableCell><TableCell>{{ specimen.order_items?.map((item) => item.prestation_unit?.prestation?.name).filter(Boolean).join(', ') || '—' }}</TableCell><TableCell>{{ specimen.collector?.full_name ?? '—' }}</TableCell><TableCell><Badge variant="outline">{{ statusLabels[specimen.status] ?? specimen.status }}</Badge></TableCell><TableCell><div class="flex gap-1"><Button variant="ghost" size="icon" title="Voir" @click="openStatus(specimen)"><Eye class="w-4 h-4"/></Button><Button v-if="!['completed', 'cancelled'].includes(specimen.status)" variant="ghost" size="icon" title="Modifier le statut" @click="openStatus(specimen)"><Clock3 class="w-4 h-4"/></Button></div></TableCell></TableRow><TableRow v-if="!specimens.length"><TableCell colspan="6" class="py-8 text-center text-muted-foreground"><Search class="mx-auto mb-2 w-5 h-5 opacity-40"/>Aucun prélèvement.</TableCell></TableRow></template></TableBody></Table></div>
+        <AdminServerPagination :total="meta.total" :current-page="meta.current_page" :last-page="meta.last_page" :per-page="meta.per_page" @page-change="(page) => fetchSpecimens(page)" @per-page-change="(perPage) => fetchSpecimens(1, perPage)"/>
+        <Dialog v-model:open="dialogOpen"><DialogContent class="sm:max-w-md"><DialogHeader><DialogTitle>Prélèvement {{ selected?.reference }}</DialogTitle><DialogDescription>Suivez le cycle physique de l’échantillon.</DialogDescription></DialogHeader><div class="space-y-4"><Field><FieldLabel>Statut</FieldLabel><Select v-model="status"><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="collected">Collecté</SelectItem><SelectItem value="received">Reçu</SelectItem><SelectItem value="in_analysis">En analyse</SelectItem><SelectItem value="completed">Terminé</SelectItem><SelectItem value="rejected">Rejeté</SelectItem><SelectItem value="cancelled">Annulé</SelectItem></SelectContent></Select></Field></div><DialogFooter><Button variant="outline" @click="dialogOpen = false">Fermer</Button><Button :disabled="updating" @click="updateStatus">Enregistrer</Button></DialogFooter></DialogContent></Dialog>
     </AdminWrapper>
 </template>

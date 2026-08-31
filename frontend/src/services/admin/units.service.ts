@@ -3,6 +3,18 @@ import type { PaginationMeta, Units, UnitDto, UnitListQuery } from '@/types'
 
 const RESOURCE = '/admin/units'
 
+interface UnitListStats {
+    total: number
+    active: number
+    inactive: number
+}
+
+interface UnitListPayload {
+    data?: unknown
+    meta?: PaginationMeta
+    stats?: UnitListStats | null
+}
+
 function unwrapCollection<T>(payload: any): T[] {
     if (Array.isArray(payload)) return payload as T[]
     if (Array.isArray(payload?.data)) return payload.data as T[]
@@ -15,10 +27,10 @@ function unwrapItem<T>(payload: any): T {
 
 export const UnitsService = {
     async getAll(params: UnitListQuery = {}, signal?: AbortSignal) {
-        const response = await api.get<any>(RESOURCE, {
+        const response = (await api.get<any>(RESOURCE, {
             params,
             signal,
-        })
+        })) as unknown as UnitListPayload
 
         return {
             data: unwrapCollection<Units>(response?.data),

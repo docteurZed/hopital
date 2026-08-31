@@ -6,6 +6,7 @@ use App\Enums\OrderItemWorkflowStatusEnum;
 use App\Enums\OrderPriorityEnum;
 use App\Enums\OrderStatusEnum;
 use App\Enums\VisitStatusEnum;
+use App\Events\OrderItemReadyForExecution;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\Visit;
@@ -30,23 +31,25 @@ class AdmissionService
             foreach ($initialOrders as $orderData) {
                 $order = Order::query()->create([
                     'visit_id' => $visit->id,
-                    'source_unit_id' => null,
-                    'destination_unit_id' => $orderData['destination_unit_id'] ?? null,
-                    'requested_by' => $user->id,
-                    'type' => $orderData['type'],
+                    'unit_id' => $orderData['destination_unit_id'] ?? $orderData['unit_id'] ?? null,
                     'priority' => $orderData['priority'] ?? OrderPriorityEnum::ROUTINE->value,
                     'status' => OrderStatusEnum::REQUESTED->value,
                     'notes' => $orderData['notes'] ?? null,
                 ]);
 
                 foreach (($orderData['items'] ?? []) as $itemData) {
-                    $order->items()->create([
+                    $item = $order->items()->create([
                         'prestation_unit_id' => (int) $itemData['prestation_unit_id'],
                         'quantity' => (float) ($itemData['quantity'] ?? 1),
-                        'workflow_status' => OrderItemWorkflowStatusEnum::CREATED->value,
+                        'workflow_status' => OrderItemWorkflowStatusEnum::READY->value,
                         'notes' => $itemData['notes'] ?? null,
                     ]);
+                    OrderItemReadyForExecution::dispatch($item);
                 }
+            }
+
+            if (count($initialOrders) > 0) {
+                $visit->update(['status' => VisitStatusEnum::IN_PROGRESS->value]);
             }
 
             return $visit->fresh(['patient', 'creator', 'orders.items.prestationUnit.prestation', 'orders.items.prestationUnit.unit']);

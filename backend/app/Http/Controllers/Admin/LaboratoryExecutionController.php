@@ -6,9 +6,11 @@ use App\Enums\PermissionEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\LaboratoryResultUpsertRequest;
 use App\Http\Requests\Admin\LaboratorySpecimenStoreRequest;
+use App\Http\Requests\Admin\LaboratorySpecimenStatusUpdateRequest;
 use App\Http\Resources\Admin\LaboratoryResultResource;
 use App\Http\Resources\Admin\LaboratorySpecimenResource;
 use App\Models\OrderItem;
+use App\Models\LaboratorySpecimen;
 use App\Models\Visit;
 use App\Services\Admin\ClinicalExecutionService;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +22,7 @@ class LaboratoryExecutionController extends Controller
 
     public function specimens(Request $request): JsonResponse
     {
-        $this->ensurePermission($request, PermissionEnum::VIEW_VISITS->value);
+        $this->ensurePermission($request, PermissionEnum::VIEW_LABORATORY->value);
 
         $filters = $request->validate([
             'page' => ['nullable', 'integer', 'min:1'],
@@ -57,9 +59,20 @@ class LaboratoryExecutionController extends Controller
         ], 201);
     }
 
+    public function updateSpecimenStatus(LaboratorySpecimenStatusUpdateRequest $request, LaboratorySpecimen $specimen): JsonResponse
+    {
+        $specimen = $this->service->updateLaboratorySpecimenStatus($specimen, $request->validated());
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Statut du prélèvement mis à jour',
+            'data' => new LaboratorySpecimenResource($specimen),
+        ]);
+    }
+
     public function results(Request $request): JsonResponse
     {
-        $this->ensurePermission($request, PermissionEnum::VIEW_VISITS->value);
+        $this->ensurePermission($request, PermissionEnum::VIEW_LABORATORY->value);
 
         $filters = $request->validate([
             'page' => ['nullable', 'integer', 'min:1'],
@@ -82,6 +95,24 @@ class LaboratoryExecutionController extends Controller
         ]);
     }
 
+    public function pendingResults(Request $request): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::VIEW_LABORATORY->value);
+        $filters = $request->validate([
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
+        ]);
+        $paginator = $this->service->laboratoryAnalysisQueue($request->user(), $filters);
+        return response()->json(['status' => true, 'data' => \App\Http\Resources\Admin\OrderItemResource::collection($paginator->items()), 'meta' => ['current_page' => $paginator->currentPage(), 'last_page' => $paginator->lastPage(), 'per_page' => $paginator->perPage(), 'total' => $paginator->total()]]);
+    }
+
+    public function resultTemplate(Request $request, OrderItem $orderItem): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::VIEW_LABORATORY->value);
+        return response()->json(['status' => true, 'data' => $this->service->laboratoryResultTemplate($orderItem, $request->user())]);
+    }
+
     public function upsertResult(LaboratoryResultUpsertRequest $request, OrderItem $orderItem): JsonResponse
     {
         $result = $this->service->upsertLaboratoryResult($orderItem, $request->validated());
@@ -95,7 +126,7 @@ class LaboratoryExecutionController extends Controller
 
     public function validateResult(Request $request, OrderItem $orderItem): JsonResponse
     {
-        $this->ensurePermission($request, PermissionEnum::UPDATE_VISITS->value);
+        $this->ensurePermission($request, PermissionEnum::VALIDATE_LABORATORY_RESULTS->value);
 
         $result = $this->service->validateLaboratoryResult($orderItem, $request->user());
 

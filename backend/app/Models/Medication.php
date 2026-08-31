@@ -3,13 +3,17 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class Medication extends Model
 {
     protected $fillable = [
-        'name',
+        'medication_brand_id',
+        'medication_dci_id',
+        'medication_form_id',
+        'medication_route_id',
         'code',
-        'description',
+        'dose',
         'is_active',
     ];
 
@@ -20,28 +24,64 @@ class Medication extends Model
         ];
     }
 
-    public function categories()
+    protected static function booted(): void
     {
-        return $this->belongsToMany(
-            MedicationCategory::class,
-            'category_medication',
-            'medication_id',
-            'medication_category_id'
-        )->withTimestamps();
+        static::creating(function (self $medication): void {
+            if (empty($medication->code)) {
+                $medication->code = self::generateCode($medication);
+            }
+        });
     }
 
-    public function strengths()
+    private static function generateCode(self $medication): string
     {
-        return $this->hasMany(MedicationStrength::class);
-    }
+        $prefix = 'DRUG';
 
-    public function stocks()
-    {
-        return $this->hasMany(PharmacyStock::class);
+        $lastCode = self::query()
+            ->lockForUpdate()
+            ->orderByDesc('id')
+            ->value('code');
+
+        $nextSequence = 1;
+
+        if ($lastCode) {
+            $suffix = Str::afterLast($lastCode, '-');
+
+            if (ctype_digit($suffix)) {
+                $nextSequence = (int) $suffix + 1;
+            }
+        }
+
+        return sprintf('%s-%04d', $prefix, $nextSequence);
     }
 
     public function prices()
     {
         return $this->hasMany(MedicationPrice::class);
+    }
+
+    public function brand()
+    {
+        return $this->belongsTo(MedicationBrand::class, 'medication_brand_id');
+    }
+
+    public function dci()
+    {
+        return $this->belongsTo(MedicationDci::class, 'medication_dci_id');
+    }
+
+    public function form()
+    {
+        return $this->belongsTo(MedicationForm::class, 'medication_form_id');
+    }
+
+    public function route()
+    {
+        return $this->belongsTo(MedicationRoute::class, 'medication_route_id');
+    }
+
+    public function packagings()
+    {
+        return $this->hasMany(MedicationPackaging::class, 'medication_id');
     }
 }

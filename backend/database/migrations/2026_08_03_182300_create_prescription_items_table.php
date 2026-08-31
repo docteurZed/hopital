@@ -15,8 +15,6 @@ return new class extends Migration
             $table->id();
             $table->foreignId('prescription_id')->constrained('prescriptions')->cascadeOnDelete();
             $table->foreignId('medication_id')->nullable()->constrained('medications')->nullOnDelete();
-            $table->foreignId('medication_strength_id')->nullable()->constrained('medication_strengths')->nullOnDelete();
-            $table->foreignId('medication_route_id')->nullable()->constrained('medication_routes')->nullOnDelete();
             $table->decimal('quantity', 10, 2)->default(1);
             $table->string('dosage')->nullable();
             $table->string('frequency')->nullable();

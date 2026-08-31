@@ -501,7 +501,7 @@ onMounted(async () => {
 <template>
     <AdminWrapper title="Constantes">
         <template #actions>
-            <AdminListToolbar :search="tableSearch" placeholder="Nom, Date..." action-label="Ajouter une constante"
+            <AdminListToolbar :search="tableSearch" placeholder="Nom, Date..." action-label="Ajouter une constante" :permission="PermissionEnum.CREATE_CONSTANTES"
                 @update:search="onSearchInput" @search="submitSearch" @action="openAdd" />
         </template>
 
@@ -539,9 +539,6 @@ onMounted(async () => {
                             Constante
                         </TableHead>
                         <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">
-                            Code
-                        </TableHead>
-                        <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">
                             Unité
                         </TableHead>
                         <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">
@@ -574,13 +571,13 @@ onMounted(async () => {
                                     </div>
                                     <div>
                                         <p class="text-sm font-semibold">{{ row.name }}</p>
+                                        <p class="text-[10px] text-muted-foreground">
+                                            <code class="bg-muted px-1.5 py-0.5 rounded font-mono">
+                                                {{ row.code }}
+                                            </code>
+                                        </p>
                                     </div>
                                 </div>
-                            </TableCell>
-
-                            <TableCell>
-                                <code
-                                    class="text-xs bg-muted px-2 py-0.5 rounded font-mono text-muted-foreground">{{ row.code }}</code>
                             </TableCell>
 
                             <TableCell>
@@ -621,7 +618,7 @@ onMounted(async () => {
                         </TableRow>
 
                         <TableRow v-if="constantes.length === 0">
-                            <TableCell :colspan="5" class="text-center py-4 text-muted-foreground">
+                            <TableCell :colspan="4" class="text-center py-4 text-muted-foreground">
                                 <div class="flex flex-col items-center gap-2">
                                     <div class="w-12 h-12 rounded-2xl bg-muted/60 flex items-center justify-center">
                                         <Search class="w-6 h-6 opacity-30" />
@@ -980,7 +977,7 @@ onMounted(async () => {
     </Dialog>
 
     <Dialog v-model:open="deleteDialogOpen">
-        <DialogContent class="max-w-sm">
+        <DialogContent class="sm:max-w-sm">
             <DialogHeader>
                 <DialogTitle class="text-base">Supprimer cette constante ?</DialogTitle>
                 <DialogDescription class="text-sm leading-relaxed">
@@ -1000,7 +997,7 @@ onMounted(async () => {
     </Dialog>
 
     <Dialog v-model:open="statusDialogOpen">
-		<DialogContent class="max-w-sm">
+		<DialogContent class="sm:max-w-sm">
 			<DialogHeader>
 				<DialogTitle class="text-base">
 					{{ constanteToToggle?.is_active ? 'Désactiver cette constante ?' : 'Activer cette constante ?' }}

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\PermissionEnum;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\CareExecutionCancelRequest;
+use App\Http\Requests\Admin\CareExecutionCompleteRequest;
 use App\Http\Requests\Admin\CareExecutionPlanRequest;
 use App\Http\Resources\Admin\CareExecutionResource;
 use App\Models\OrderItem;
@@ -17,13 +19,15 @@ class CareExecutionController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $this->ensurePermission($request, PermissionEnum::VIEW_VISITS->value);
+        $this->ensurePermission($request, PermissionEnum::VIEW_CARE->value);
 
         $filters = $request->validate([
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
             'visit_id' => ['nullable', 'integer', 'exists:visits,id'],
             'status' => ['nullable', 'string'],
+            'has_incident' => ['nullable', 'boolean'],
+            'search' => ['nullable', 'string', 'max:255'],
         ]);
 
         $paginator = $this->service->listCareExecutions($filters);
@@ -43,11 +47,62 @@ class CareExecutionController extends Controller
 
     public function upsert(CareExecutionPlanRequest $request, OrderItem $orderItem): JsonResponse
     {
-        $care = $this->service->planCareExecution($orderItem, $request->validated());
+        $care = $this->service->planCareExecution($orderItem, $request->validated(), $request->user());
 
         return response()->json([
             'status' => true,
             'message' => 'Planification de soin enregistree avec succes',
+            'data' => new CareExecutionResource($care),
+        ]);
+    }
+
+    public function stats(Request $request): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::VIEW_CARE->value);
+
+        $filters = $request->validate([
+            'visit_id' => ['nullable', 'integer', 'exists:visits,id'],
+            'has_incident' => ['nullable', 'boolean'],
+            'search' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'data' => $this->service->careExecutionStats($filters),
+        ]);
+    }
+
+    public function start(Request $request, OrderItem $orderItem): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::CREATE_CARE->value);
+
+        $care = $this->service->startCareExecution($orderItem, $request->user());
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Soin démarré avec succès',
+            'data' => new CareExecutionResource($care),
+        ]);
+    }
+
+    public function complete(CareExecutionCompleteRequest $request, OrderItem $orderItem): JsonResponse
+    {
+        $care = $this->service->completeCareExecution($orderItem, $request->validated(), $request->user());
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Soin terminé avec succès',
+            'data' => new CareExecutionResource($care),
+        ]);
+    }
+
+    public function cancel(CareExecutionCancelRequest $request, OrderItem $orderItem): JsonResponse
+    {
+        $care = $this->service->cancelCareExecution($orderItem, $request->validated(), $request->user());
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Soin annulé avec succès',
             'data' => new CareExecutionResource($care),
         ]);
     }

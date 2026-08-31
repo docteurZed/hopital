@@ -11,6 +11,17 @@ import type {
 
 const RESOURCE = '/admin/prestation-units'
 
+interface PrestationUnitListStats {
+	total: number
+	without_price: number
+}
+
+interface PrestationUnitListPayload {
+	data?: unknown
+	meta?: PaginationMeta
+	stats?: PrestationUnitListStats | null
+}
+
 function unwrapCollection<T>(payload: any): T[] {
 	if (Array.isArray(payload)) return payload as T[]
 	if (Array.isArray(payload?.data)) return payload.data as T[]
@@ -23,7 +34,7 @@ function unwrapItem<T>(payload: any): T {
 
 export const PrestationUnitsService = {
 	async getAll(params: PrestationUnitListQuery = {}, signal?: AbortSignal) {
-		const response = await api.get<any>(RESOURCE, { params, signal })
+		const response = (await api.get<any>(RESOURCE, { params, signal })) as unknown as PrestationUnitListPayload
 
 		return {
 			data: unwrapCollection<PrestationUnits>(response?.data),

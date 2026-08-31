@@ -128,7 +128,7 @@ export function useInsurances() {
 
         try {
             await InsurancesService.delete(id)
-            insurances.value = insurances.value.filter((p) => p.id !== id)
+            await fetchInsurances({ page: 1 })
         } catch (e: any) {
             error.value = 'Erreur lors de la suppression'
             throw e

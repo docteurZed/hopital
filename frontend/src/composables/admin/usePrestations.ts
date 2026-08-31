@@ -128,7 +128,7 @@ export function usePrestations() {
 
         try {
             await PrestationsService.delete(id)
-            prestations.value = prestations.value.filter((p) => p.id !== id)
+            await fetchPrestations({ page: 1 })
         } catch (e: any) {
             error.value = 'Erreur lors de la suppression'
             throw e

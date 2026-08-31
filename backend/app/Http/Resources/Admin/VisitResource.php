@@ -32,6 +32,9 @@ class VisitResource extends JsonResource
                     'gender' => $this->patient?->gender,
                     'birth_date' => $this->patient?->birth_date,
                     'phone' => $this->patient?->phone,
+                    'insurances' => $this->patient?->relationLoaded('insurances')
+                        ? PatientInsuranceResource::collection($this->patient->insurances)
+                        : [],
                 ];
             }),
             'creator' => new UserResource($this->whenLoaded('creator')),

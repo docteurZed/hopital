@@ -23,16 +23,27 @@ class OrderStoreRequest extends FormRequest
     {
         return [
             'visit_id' => ['required', 'integer', 'exists:visits,id'],
-            'parent_order_id' => ['nullable', 'integer', 'exists:orders,id'],
-            'source_unit_id' => ['nullable', 'integer', 'exists:units,id'],
-            'destination_unit_id' => ['nullable', 'integer', 'exists:units,id'],
-            'type' => ['required', Rule::in(OrderTypeEnum::values())],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            'type' => ['nullable', Rule::in(OrderTypeEnum::values())],
             'priority' => ['nullable', Rule::in(OrderPriorityEnum::values())],
             'notes' => ['nullable', 'string'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.prestation_unit_id' => ['required', 'integer', 'exists:prestation_units,id'],
-            'items.*.quantity' => ['nullable', 'numeric', 'min:0.01'],
             'items.*.notes' => ['nullable', 'string'],
+        ];
+    }
+
+    public function attributeNames(): array
+    {
+        return [
+            'visit_id' => 'visite',
+            'unit_id' => 'unité',
+            'type' => 'type',
+            'priority' => 'priorité',
+            'notes' => 'notes',
+            'items' => 'élément',
+            'items.*.prestation_unit_id' => 'prestation',
+            'items.*.notes' => 'notes sur les éléments',
         ];
     }
 }

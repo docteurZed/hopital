@@ -128,7 +128,7 @@ export function useConstantes() {
 
         try {
             await ConstantesService.delete(id)
-            constantes.value = constantes.value.filter((p) => p.id !== id)
+            await fetchConstantes({ page: 1 })
         } catch (e: any) {
             error.value = 'Erreur lors de la suppression'
             throw e

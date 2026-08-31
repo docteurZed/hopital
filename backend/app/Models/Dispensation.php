@@ -8,6 +8,7 @@ class Dispensation extends Model
 {
     protected $fillable = [
         'prescription_id',
+        'visit_id',
         'dispensed_by',
         'dispensed_at',
         'notes',
@@ -23,6 +24,11 @@ class Dispensation extends Model
     public function prescription()
     {
         return $this->belongsTo(Prescription::class);
+    }
+
+    public function visit()
+    {
+        return $this->belongsTo(Visit::class);
     }
 
     public function dispenser()

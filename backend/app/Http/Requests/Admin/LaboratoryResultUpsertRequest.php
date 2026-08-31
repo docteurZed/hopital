@@ -9,7 +9,7 @@ class LaboratoryResultUpsertRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return (bool) $this->user()?->can(PermissionEnum::UPDATE_VISITS->value);
+        return (bool) $this->user()?->can(PermissionEnum::CREATE_LABORATORY->value);
     }
 
     public function rules(): array
@@ -21,6 +21,9 @@ class LaboratoryResultUpsertRequest extends FormRequest
             'items.*.value' => ['nullable', 'string', 'max:255'],
             'items.*.unit' => ['nullable', 'string', 'max:50'],
             'items.*.normal_range' => ['nullable', 'string', 'max:255'],
+            'items.*.reference_min' => ['nullable', 'numeric'],
+            'items.*.reference_max' => ['nullable', 'numeric'],
+            'items.*.reference_text' => ['nullable', 'string', 'max:1000'],
             'items.*.is_abnormal' => ['nullable', 'boolean'],
             'items.*.comment' => ['nullable', 'string'],
         ];

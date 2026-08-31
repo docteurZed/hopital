@@ -33,7 +33,6 @@ class AdmissionOpenVisitRequest extends FormRequest
             'initial_orders.*.notes' => ['nullable', 'string'],
             'initial_orders.*.items' => ['required_with:initial_orders', 'array', 'min:1'],
             'initial_orders.*.items.*.prestation_unit_id' => ['required', 'integer', 'exists:prestation_units,id'],
-            'initial_orders.*.items.*.quantity' => ['nullable', 'numeric', 'min:0.01'],
             'initial_orders.*.items.*.notes' => ['nullable', 'string'],
         ];
     }

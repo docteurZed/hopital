@@ -3,7 +3,6 @@ import {
     createWebHistory,
     type RouteLocationNormalized,
     type Router,
-    type NavigationGuardNext,
 } from 'vue-router'
 
 import authRoutes from './authRoutes'
@@ -47,7 +46,7 @@ const router = createRouter({
     },
 })
 
-router.beforeEach(async (to, from, next) => {
+router.beforeEach(async (to, from) => {
     const auth = useAuthStore()
 
     if (auth.loadingUser) {
@@ -58,18 +57,18 @@ router.beforeEach(async (to, from, next) => {
     const meta = to.meta as RouteMeta
 
     if (meta.requiresAuth && !isAuthenticated) {
-        return next({ name: 'login' })
+        return { name: 'login' }
     }
 
     if (isAuthenticated && to.name && ['login', 'forgot-password'].includes(to.name as string)) {
-        return next({ name: 'admin.dashboard' })
+        return { name: 'admin.dashboard' }
     }
 
     if (meta.role && meta.role.length > 0) {
         const userRoleName = auth.user?.role ?? ''
         const hasAccess = meta.role.includes(userRoleName)
         if (!hasAccess) {
-            return next({ name: 'forbidden' })
+            return { name: 'forbidden' }
         }
     }
 
@@ -77,18 +76,18 @@ router.beforeEach(async (to, from, next) => {
     if (meta.permission) {
         if (Array.isArray(meta.permission)) {
             const hasAny = auth.hasAny(meta.permission as string[])
-            if (!hasAny) return next({ name: 'forbidden' })
+            if (!hasAny) return { name: 'forbidden' }
         } else {
             const has = auth.can(meta.permission as string)
-            if (!has) return next({ name: 'forbidden' })
+            if (!has) return { name: 'forbidden' }
         }
     }
 
     if (meta.internalOnly && !from.name) {
-        return next({ name: 'not-found' })
+        return { name: 'not-found' }
     }
 
-    return next()
+    return true
 })
 
 setupRouterTitle(router)

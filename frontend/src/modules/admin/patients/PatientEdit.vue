@@ -7,7 +7,12 @@ import { usePatients } from '@/composables'
 import { PatientsService } from '@/services'
 import { toast } from 'vue-sonner'
 import type { Patients, PatientDto } from '@/types'
+import { Button } from '@/components'
+import { ChevronLeft } from 'lucide-vue-next'
+import { useAuthStore } from '@/stores'
+import { PermissionEnum } from '@/types'
 
+const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const { updatePatient, validationErrors } = usePatients()
@@ -49,6 +54,12 @@ onMounted(loadPatient)
 
 <template>
     <AdminWrapper title="Modifier le patient" :back="{ name: 'admin.patients' }">
+        <template #actions>
+            <Button v-if="auth.can(PermissionEnum.VIEW_PATIENTS)" variant="outline" class="gap-2" @click="router.push({ name: 'admin.patients' })">
+                <ChevronLeft class="w-4 h-4" /> Retour à la liste
+            </Button>
+        </template>
+
         <div v-if="loading" class="text-center py-12 text-muted-foreground">Chargement...</div>
         <PatientFormWizard v-else mode="edit" :submitting="submitting" :validation-errors="validationErrors"
             :initial-values="patient" @submit="handleSubmit" />

@@ -1,17 +1,32 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { LayoutDashboard, LogOut, Users, Building2, GalleryVerticalEnd, ChevronDown, Cake, ShieldAlert, Layers, Cog, Banknote, ClipboardList, Clock3, Activity, ShieldQuestion, Pill } from 'lucide-vue-next'
+import { reactive } from 'vue'
+import { useRouter } from 'vue-router'
 import {
-    Avatar,
-    AvatarFallback,
-    Logo,
-} from '@/components'
+    LayoutDashboard,
+    Users,
+    Building2,
+    Cake,
+    ShieldAlert,
+    Layers,
+    Cog,
+    Banknote,
+    ClipboardList,
+    Clock3,
+    Activity,
+    ShieldQuestion,
+    Pill,
+    ChartBarStacked,
+    GlassWater,
+    PillBottle,
+    Tablets,
+    Route,
+} from 'lucide-vue-next'
+import { Avatar, AvatarFallback, Logo } from '@/components'
 import { useAuthStore } from '@/stores'
 import { PermissionEnum } from '@/types'
+import SidebarNavEntry from './SidebarNavEntry.vue'
 
 const router = useRouter()
-const route = useRoute()
 
 const props = defineProps<{
     mobileOpen: boolean
@@ -21,6 +36,7 @@ const props = defineProps<{
 const emit = defineEmits(['close', 'toggle-sidebar'])
 
 interface NavItem {
+    type?: 'item'
     name: string
     routeName: string
     icon: any
@@ -28,14 +44,11 @@ interface NavItem {
 }
 
 // Une entrée peut être :
-// - un item libre : { type: 'item', ...NavItem }
+// - un item libre : { type?: 'item', ...NavItem }
 // - un groupe repliable : { type: 'group', key, name, items }
-type NavEntry =
-    | ({ type: 'item' } & NavItem)
-    | { type: 'group'; key: string; name: string; items: NavItem[] }
+type NavEntry = NavItem | { type: 'group'; key: string; name: string; items: NavEntry[] }
 
 const navEntries: NavEntry[] = [
-
     // Item libre
     {
         type: 'item',
@@ -60,18 +73,6 @@ const navEntries: NavEntry[] = [
                 routeName: 'admin.holidays',
                 icon: Cake,
                 permission: PermissionEnum.VIEW_HOLIDAYS,
-            },
-            {
-                name: 'Constantes médicales',
-                routeName: 'admin.constantes',
-                icon: Activity,
-                permission: PermissionEnum.VIEW_CONSTANTES,
-            },
-            {
-                name: 'Informations médicales',
-                routeName: 'admin.medical-infos',
-                icon: ShieldQuestion,
-                permission: PermissionEnum.VIEW_MEDICAL_INFOS,
             },
         ],
     },
@@ -107,40 +108,150 @@ const navEntries: NavEntry[] = [
                 permission: PermissionEnum.CREATE_VISITS,
             },
             {
+                type: 'group',
+                key: 'prise_en_charge.consultations',
                 name: 'Consultations',
-                routeName: 'admin.consultations',
-                icon: ClipboardList,
-                permission: PermissionEnum.VIEW_VISITS,
+                items: [
+                    {
+                        name: 'Liste d’attente',
+                        routeName: 'admin.clinical.consultations.queue',
+                        icon: Clock3,
+                        permission: PermissionEnum.VIEW_CONSULTATIONS,
+                    },
+                    {
+                        name: 'Dossiers de consultation',
+                        routeName: 'admin.consultations',
+                        icon: Activity,
+                        permission: PermissionEnum.VIEW_CONSULTATIONS,
+                    },
+                    {
+                        type: 'group',
+                        key: 'prise_en_charge.consultations.settings',
+                        name: 'Paramètres',
+                        items: [
+                            {
+                                name: 'Constantes médicales',
+                                routeName: 'admin.constantes',
+                                icon: Activity,
+                                permission: PermissionEnum.VIEW_CONSTANTES,
+                            },
+                            {
+                                name: 'Informations médicales',
+                                routeName: 'admin.medical-infos',
+                                icon: ShieldAlert,
+                                permission: PermissionEnum.VIEW_MEDICAL_INFOS,
+                            },
+                        ],
+                    },
+                ],
             },
             {
+                type: 'group',
+                key: 'prise_en_charge.laboratory',
                 name: 'Laboratoire',
-                routeName: 'admin.laboratory.requests',
-                icon: ClipboardList,
-                permission: PermissionEnum.VIEW_VISITS,
+                items: [
+                    {
+                        name: 'Prélèvements à faire',
+                        routeName: 'admin.clinical.laboratory.queue',
+                        icon: Clock3,
+                        permission: PermissionEnum.VIEW_LABORATORY,
+                    },
+                    {
+                        name: 'Prélèvements',
+                        routeName: 'admin.laboratory.specimens',
+                        icon: GlassWater,
+                        permission: PermissionEnum.VIEW_LABORATORY,
+                    },
+                    {
+                        name: 'Analyses à réaliser',
+                        routeName: 'admin.clinical.laboratory.analysis-queue',
+                        icon: ChartBarStacked,
+                        permission: PermissionEnum.VIEW_LABORATORY,
+                    },
+                    {
+                        name: 'Résultats',
+                        routeName: 'admin.laboratory.results',
+                        icon: ChartBarStacked,
+                        permission: PermissionEnum.VIEW_LABORATORY,
+                    },
+                    {
+                        type: 'group',
+                        key: 'prise_en_charge.laboratory.settings',
+                        name: 'Paramètres',
+                        items: [
+                            {
+                                name: 'Paramètres d’examens',
+                                routeName: 'admin.exam-parameters',
+                                icon: ChartBarStacked,
+                                permission: PermissionEnum.VIEW_PRESTATIONS,
+                            },
+                        ],
+                    },
+                ],
             },
             {
+                type: 'group',
+                key: 'prise_en_charge.imaging',
                 name: 'Imagerie',
-                routeName: 'admin.imaging.requests',
-                icon: ClipboardList,
-                permission: PermissionEnum.VIEW_VISITS,
+                items: [
+                    {
+                        name: 'Examens à réaliser',
+                        routeName: 'admin.clinical.imaging.queue',
+                        icon: Clock3,
+                        permission: PermissionEnum.VIEW_IMAGING,
+                    },
+                    {
+                        name: 'Comptes-rendus',
+                        routeName: 'admin.imaging.reports',
+                        icon: ShieldQuestion,
+                        permission: PermissionEnum.VIEW_IMAGING,
+                    },
+                    {
+                        type: 'group',
+                        key: 'prise_en_charge.imaging.settings',
+                        name: 'Paramètres',
+                        items: [
+                            {
+                                name: 'Paramètres d’examens',
+                                routeName: 'admin.exam-parameters',
+                                icon: ChartBarStacked,
+                                permission: PermissionEnum.VIEW_PRESTATIONS,
+                            },
+                        ],
+                    },
+                ],
             },
             {
+                type: 'group',
+                key: 'prise_en_charge.care',
                 name: 'Soins',
-                routeName: 'admin.care.executions',
-                icon: ClipboardList,
-                permission: PermissionEnum.VIEW_VISITS,
+                items: [
+                    {
+                        name: 'Liste d’attente',
+                        routeName: 'admin.clinical.care.queue',
+                        icon: Clock3,
+                        permission: PermissionEnum.VIEW_CARE,
+                    },
+                    {
+                        name: 'Exécutions de soins',
+                        routeName: 'admin.care.executions',
+                        icon: ClipboardList,
+                        permission: PermissionEnum.VIEW_CARE,
+                    },
+                ],
             },
             {
-                name: 'Pharmacie',
-                routeName: 'admin.pharmacy.prescriptions',
-                icon: ClipboardList,
-                permission: PermissionEnum.VIEW_VISITS,
-            },
-            {
-                name: 'Ordres',
-                routeName: 'admin.orders',
-                icon: ClipboardList,
-                permission: PermissionEnum.VIEW_VISITS,
+                type: 'group',
+                key: 'prise_en_charge.hospitalizations',
+                name: 'Hospitalisations',
+                items: [
+                    {
+                        name: 'Séjours à gérer',
+                        routeName: 'admin.clinical.hospitalizations.queue',
+                        icon: Building2,
+                        permission: PermissionEnum.VIEW_HOSPITALIZATIONS,
+                    },
+                ],
             },
         ],
     },
@@ -154,13 +265,115 @@ const navEntries: NavEntry[] = [
                 name: 'Facturation',
                 routeName: 'admin.billing.bills',
                 icon: Banknote,
+                permission: PermissionEnum.VIEW_BILLINGS,
+            },
+            {
+                name: 'Caisse',
+                routeName: 'admin.billing.cash-sessions',
+                icon: Banknote,
+                permission: PermissionEnum.MANAGE_CASH_SESSIONS,
+            },
+            {
+                type: 'group',
+                key: 'finance.settings',
+                name: 'Paramètres',
+                items: [
+                    {
+                        name: 'Assurances',
+                        routeName: 'admin.insurances',
+                        icon: ShieldAlert,
+                        permission: PermissionEnum.VIEW_INSURANCES,
+                    },
+                    {
+                        name: 'Tarifs Prestations',
+                        routeName: 'admin.prestation-units',
+                        icon: Banknote,
+                        permission: PermissionEnum.VIEW_PRESTATIONS,
+                    },
+                ],
+            },
+        ],
+    },
+
+    {
+        type: 'group',
+        key: 'pharmacy',
+        name: 'Pharmacie',
+        items: [
+            {
+                name: 'Délivrances',
+                routeName: 'admin.pharmacy.dispensations',
+                icon: PillBottle,
                 permission: PermissionEnum.VIEW_VISITS,
             },
             {
-                name: 'Paiements',
-                routeName: 'admin.billing.payments',
-                icon: Banknote,
-                permission: PermissionEnum.VIEW_VISITS,
+                type: 'group',
+                key: 'pharmacy.medications',
+                name: 'Médicaments',
+                items: [
+                    {
+                        name: 'Médicaments',
+                        routeName: 'admin.medications',
+                        icon: Pill,
+                        permission: PermissionEnum.VIEW_MEDICATIONS,
+                    },
+                    {
+                        name: 'Stock médicaments',
+                        routeName: 'admin.pharmacy.stocks',
+                        icon: ChartBarStacked,
+                        permission: PermissionEnum.VIEW_PHARMACY_STOCK,
+                    },
+                ],
+            },
+            {
+                type: 'group',
+                key: 'pharmacy.consumables',
+                name: 'Consommables',
+                items: [
+                    {
+                        name: 'Consommables',
+                        routeName: 'admin.pharmacy.consumables',
+                        icon: PillBottle,
+                        permission: PermissionEnum.VIEW_CONSUMABLES,
+                    },
+                    {
+                        name: 'Stock consommables',
+                        routeName: 'admin.pharmacy.consumables.stocks',
+                        icon: ChartBarStacked,
+                        permission: PermissionEnum.VIEW_CONSUMABLES,
+                    },
+                ],
+            },
+            {
+                type: 'group',
+                key: 'pharmacy.settings',
+                name: 'Paramètres',
+                items: [
+                    {
+                        name: 'Classes',
+                        routeName: 'admin.medication-categories',
+                        icon: PillBottle,
+                        permission: PermissionEnum.VIEW_MEDICATION_CATEGORIES,
+                    },
+                    {
+                        name: 'DCIs',
+                        routeName: 'admin.medication-dcis',
+                        icon: Tablets,
+                        permission: PermissionEnum.VIEW_MEDICATION_DCIS,
+                    },
+                    {
+                        name: 'Formes',
+                        routeName: 'admin.medication-forms',
+                        icon: GlassWater,
+                        permission: PermissionEnum.VIEW_MEDICATION_FORMS,
+                    },
+                    {
+                        name: 'Voies d\'administration',
+                        routeName: 'admin.medication-routes',
+                        icon: Route,
+                        permission: PermissionEnum.VIEW_MEDICATION_ROUTES,
+                    },
+                ],
             },
         ],
     },
@@ -188,70 +401,23 @@ const navEntries: NavEntry[] = [
                 icon: Layers,
                 permission: PermissionEnum.VIEW_PRESTATIONS,
             },
-            {
-                name: 'Médicaments',
-                routeName: 'admin.medications',
-                icon: Pill,
-                permission: PermissionEnum.VIEW_VISITS,
-            },
-            {
-                name: 'Assurances',
-                routeName: 'admin.insurances',
-                icon: ShieldAlert,
-                permission: PermissionEnum.VIEW_INSURANCES,
-            },
-            {
-                name: 'Tarifs Prestations',
-                routeName: 'admin.prestation-units',
-                icon: Banknote,
-                permission: PermissionEnum.VIEW_PRESTATIONS,
-            },
         ],
     },
 ]
 
-// état d'ouverture par groupe — tous ouverts par défaut
-const openGroups = reactive<Record<string, boolean>>(
-    Object.fromEntries(
-        navEntries
-            .filter((e): e is Extract<NavEntry, { type: 'group' }> => e.type === 'group')
-            .map((g) => [g.key, true]),
-    ),
-)
+function collectGroupKeys(entries: NavEntry[], keys: Record<string, boolean> = {}) {
+    entries.forEach((entry) => {
+        if (entry.type === 'group') {
+            keys[entry.key] = true
+            collectGroupKeys(entry.items, keys)
+        }
+    })
 
-const toggleGroup = (key: string) => {
-    openGroups[key] = !openGroups[key]
+    return keys
 }
 
 const auth = useAuthStore()
-
-function hasPermission(permission?: string | string[]) {
-    if (!permission) return true
-    if (Array.isArray(permission)) return auth.hasAny(permission)
-    return auth.can(permission)
-}
-
-function isItemVisible(item: NavItem) {
-    return hasPermission(item.permission)
-}
-
-function isGroupVisible(entry: NavEntry) {
-    if (entry.type !== 'group') return false
-    return entry.items.some((it) => isItemVisible(it))
-}
-
-function entryKey(entry: NavEntry) {
-    return entry.type === 'group' ? entry.key : entry.routeName
-}
-
-function groupKey(entry: NavEntry) {
-    return entry.type === 'group' ? entry.key : ''
-}
-
-function groupItems(entry: NavEntry) {
-    return entry.type === 'group' ? entry.items : []
-}
-
+const openGroups = reactive(collectGroupKeys(navEntries))
 
 const handleNav = (routeName: string) => {
     router.push({ name: routeName })
@@ -259,118 +425,41 @@ const handleNav = (routeName: string) => {
 }
 
 function roleLabel(roleName: string) {
-    return roleName
-        .replaceAll('_', ' ')
-        .replace(/\b\w/g, (char) => char.toUpperCase())
+    return roleName.replaceAll('_', ' ').replace(/\b\w/g, (char) => char.toUpperCase())
 }
 </script>
 
 <template>
     <aside
         class="fixed lg:relative z-40 flex flex-col h-full bg-muted border-r border-border transition-all duration-300"
-        :class="[
-            props.sidebarOpen ? 'w-64' : 'w-[72px]',
-            props.mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
-        ]">
+        :class="['w-72', props.mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0']"
+    >
         <!-- top glow -->
-        <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary to-transparent" />
+        <div
+            class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary to-transparent"
+        />
 
         <!-- Logo -->
-        <div class="flex items-center gap-3 px-4 py-5 border-b border-border h-20"
-            :class="props.sidebarOpen ? 'justify-between' : 'justify-center'">
-            <div v-if="props.sidebarOpen" class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center justify-between gap-3 px-4 py-5 border-b border-border h-20">
+            <div class="flex items-center gap-3 min-w-0">
                 <div class="relative flex-shrink-0">
                     <Logo route-name="admin.dashboard" />
                 </div>
-            </div>
-
-            <div v-else class="relative flex-shrink-0">
-                <RouterLink class="w-9 h-9 flex items-center justify-center" :to="{ name: 'admin.dashboard' }">
-                    <img src="/img/logo/logo.png" alt="CMS ST AUGUSTIN" class="w-8 h-8" />
-                </RouterLink>
             </div>
         </div>
 
         <!-- Navigation -->
         <nav class="flex-1 py-4 px-3 space-y-3 overflow-y-auto scrollbar-none">
-            <template v-for="entry in navEntries" :key="entryKey(entry)">
-
-                <!-- ===== Item libre (pas de groupe) ===== -->
-                <button v-if="entry.type === 'item' && isItemVisible(entry)"
-                    class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 group relative cursor-pointer"
-                    :class="[
-                        route.name === entry.routeName
-                            ? 'bg-primary/10 text-primary shadow-inner'
-                            : 'text-muted-foreground hover:bg-card/40 hover:text-foreground',
-
-                        !props.sidebarOpen ? 'justify-center' : '',
-                    ]" @click="handleNav(entry.routeName)">
-                    <div v-if="route.name === entry.routeName"
-                        class="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-primary rounded-r-full" />
-
-                    <div class="relative flex-shrink-0">
-                        <component :is="entry.icon" class="w-4 h-4" />
-                    </div>
-
-                    <template v-if="props.sidebarOpen">
-                        <span class="truncate">{{ entry.name }}</span>
-                    </template>
-
-                    <div v-if="!props.sidebarOpen"
-                        class="absolute left-full ml-3 px-2.5 py-1.5 bg-primary text-white text-xs font-medium rounded-lg border border-border whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-60 shadow-xl">
-                        {{ entry.name }}
-                        <div
-                            class="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1 w-2 h-2 bg-primary border-l border-b border-border rotate-45" />
-                    </div>
-                </button>
-
-                <!-- ===== Groupe repliable ===== -->
-                <div v-else-if="isGroupVisible(entry)">
-                    <button v-if="props.sidebarOpen"
-                        class="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground/70 hover:text-foreground transition-colors cursor-pointer select-none"
-                        @click="toggleGroup(groupKey(entry))">
-                        <span class="truncate">{{ entry.name }}</span>
-                        <ChevronDown class="w-3.5 h-3.5 flex-shrink-0 transition-transform duration-300 ease-in-out"
-                            :class="openGroups[groupKey(entry)] ? 'rotate-0' : '-rotate-90'" />
-                    </button>
-
-                    <div class="grid transition-[grid-template-rows] duration-300 ease-in-out"
-                        :class="(props.sidebarOpen ? openGroups[groupKey(entry)] : true) ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'">
-                        <div class="overflow-hidden">
-                            <div class="space-y-1 pt-1">
-                                <template v-for="item in groupItems(entry)" :key="item.routeName">
-                                    <button v-if="isItemVisible(item)"
-                                        class="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 group relative cursor-pointer"
-                                        :class="[
-                                            route.name === item.routeName
-                                                ? 'bg-primary/10 text-primary shadow-inner'
-                                                : 'text-muted-foreground hover:bg-card/40 hover:text-foreground',
-
-                                            !props.sidebarOpen ? 'justify-center' : '',
-                                        ]" @click="handleNav(item.routeName)">
-                                        <div v-if="route.name === item.routeName"
-                                            class="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-primary rounded-r-full" />
-
-                                        <div class="relative flex-shrink-0">
-                                            <component :is="item.icon" class="w-4 h-4" />
-                                        </div>
-
-                                        <template v-if="props.sidebarOpen">
-                                            <span class="truncate">{{ item.name }}</span>
-                                        </template>
-
-                                        <div v-if="!props.sidebarOpen"
-                                            class="absolute left-full ml-3 px-2.5 py-1.5 bg-primary text-white text-xs font-medium rounded-lg border border-border whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-60 shadow-xl">
-                                            {{ item.name }}
-                                            <div
-                                                class="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1 w-2 h-2 bg-primary border-l border-b border-border rotate-45" />
-                                        </div>
-                                    </button>
-                                </template>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+            <template
+                v-for="entry in navEntries"
+                :key="entry.type === 'group' ? entry.key : entry.routeName"
+            >
+                <SidebarNavEntry
+                    :entry="entry"
+                    :sidebar-open="true"
+                    :open-groups="openGroups"
+                    @navigate="handleNav"
+                />
             </template>
         </nav>
 
@@ -392,21 +481,26 @@ function roleLabel(roleName: string) {
         </div> -->
 
         <div class="border-t border-border p-3">
-            <div class="flex items-center gap-3 rounded-xl p-2.5 hover:bg-card/40 transition-colors cursor-pointer"
-                :class="!props.sidebarOpen ? 'justify-center' : ''" @click="handleNav('admin.profile')">
+            <div
+                class="flex items-center gap-3 rounded-xl p-2.5 hover:bg-card/40 transition-colors cursor-pointer"
+                @click="handleNav('admin.profile')"
+            >
                 <Avatar class="cursor-pointer w-8 h-8">
                     <AvatarFallback
-                        class="bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-xs font-bold text-white">
+                        class="bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-xs font-bold text-white"
+                    >
                         {{ auth.user?.initials }}
                     </AvatarFallback>
                 </Avatar>
 
-                <div v-if="props.sidebarOpen" class="min-w-0 flex-1">
+                <div class="min-w-0 flex-1">
                     <p class="text-sm font-bold text-foreground truncate leading-none">
                         {{ auth.user?.full_name }}
                     </p>
 
-                    <p class="text-[10px] font-semibold text-muted-foreground mt-0.5 truncate uppercase">
+                    <p
+                        class="text-[10px] font-semibold text-muted-foreground mt-0.5 truncate uppercase"
+                    >
                         {{ roleLabel(auth.user?.role) }}
                     </p>
                 </div>
@@ -415,5 +509,4 @@ function roleLabel(roleName: string) {
     </aside>
 
     <!-- Logout dialog -->
-    
 </template>

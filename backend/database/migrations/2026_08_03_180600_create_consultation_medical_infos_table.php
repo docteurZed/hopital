@@ -16,6 +16,7 @@ return new class extends Migration
             $table->foreignId('consultation_id')->constrained('consultations')->cascadeOnDelete();
             $table->foreignId('medical_info_id')->constrained('medical_infos')->restrictOnDelete();
             $table->json('value')->nullable();
+            $table->text('comment')->nullable();
             $table->timestamps();
 
             $table->unique(['consultation_id', 'medical_info_id']);

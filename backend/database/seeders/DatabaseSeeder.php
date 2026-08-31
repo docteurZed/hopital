@@ -19,6 +19,9 @@ class DatabaseSeeder extends Seeder
             SettingSeeder::class,
             ConstanteSeeder::class,
             MedicalInfoSeeder::class,
+            MedicationCategorySeeder::class,
+            MedicationFormSeeder::class,
+            MedicationRouteSeeder::class,
         ]);
     }
 }

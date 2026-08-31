@@ -128,7 +128,7 @@ export function useMedicalInfos() {
 
         try {
             await MedicalInfosService.delete(id)
-            medicalInfos.value = medicalInfos.value.filter((p) => p.id !== id)
+            await fetchMedicalInfos({ page: 1 })
         } catch (e: any) {
             error.value = 'Erreur lors de la suppression'
             throw e

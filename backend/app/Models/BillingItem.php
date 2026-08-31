@@ -10,10 +10,14 @@ class BillingItem extends Model
     protected $fillable = [
         'billing_id',
         'order_item_id',
+        'medication_id',
+        'consumable_id',
         'prestation_unit_price_id',
+        'label',
         'quantity',
         'unit_price',
         'gross_amount',
+        'total_amount',
         'insurance_id',
         'insurance_rate',
         'insurance_amount',
@@ -24,10 +28,9 @@ class BillingItem extends Model
     public function casts(): array
     {
         return [
-            'status' => BillingStatusEnum::class,
             'quantity' => 'decimal:2',
             'unit_price' => 'decimal:2',
-            'gross_amount' => 'decimal:2',
+            'total_amount' => 'decimal:2',
             'insurance_rate' => 'decimal:2',
             'insurance_amount' => 'decimal:2',
             'patient_amount' => 'decimal:2',
@@ -42,6 +45,16 @@ class BillingItem extends Model
     public function orderItem()
     {
         return $this->belongsTo(OrderItem::class);
+    }
+
+    public function medication()
+    {
+        return $this->belongsTo(Medication::class);
+    }
+
+    public function consumable()
+    {
+        return $this->belongsTo(Consumable::class);
     }
 
     public function prestationUnitPrice()

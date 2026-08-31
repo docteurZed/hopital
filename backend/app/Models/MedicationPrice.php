@@ -8,25 +8,20 @@ class MedicationPrice extends Model
 {
     protected $fillable = [
         'medication_id',
-        'medication_strength_id',
-        'unit_id',
-        'purchase_price',
-        'selling_price',
-        'insurance_price',
-        'effective_from',
-        'effective_to',
-        'is_active',
+        'medication_packaging_id',
+        'insurance_id',
+        'price',
+        'pbr',
+        'coverage_type',
+        'coverage_value',
     ];
 
     protected function casts(): array
     {
         return [
-            'purchase_price' => 'decimal:2',
-            'selling_price' => 'decimal:2',
-            'insurance_price' => 'decimal:2',
-            'effective_from' => 'date',
-            'effective_to' => 'date',
-            'is_active' => 'boolean',
+            'price' => 'decimal:2',
+            'pbr' => 'decimal:2',
+            'coverage_value' => 'decimal:2',
         ];
     }
 
@@ -35,13 +30,13 @@ class MedicationPrice extends Model
         return $this->belongsTo(Medication::class);
     }
 
-    public function strength()
+    public function packaging()
     {
-        return $this->belongsTo(MedicationStrength::class, 'medication_strength_id');
+        return $this->belongsTo(MedicationPackaging::class, 'medication_packaging_id');
     }
 
-    public function unit()
+    public function insurance()
     {
-        return $this->belongsTo(Unit::class);
+        return $this->belongsTo(Insurance::class);
     }
 }

@@ -10,8 +10,6 @@ class ConsultationConstante extends Model
         'consultation_id',
         'constante_id',
         'value',
-        'unit',
-        'normality_status',
         'comment',
     ];
 

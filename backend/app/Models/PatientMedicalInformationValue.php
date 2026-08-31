@@ -10,6 +10,7 @@ class PatientMedicalInformationValue extends Model
         'patient_id',
         'medical_information_definition_id',
         'value',
+        'comment',
         'recorded_at',
         'recorded_by',
     ];

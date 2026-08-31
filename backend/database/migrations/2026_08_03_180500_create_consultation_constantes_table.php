@@ -16,8 +16,6 @@ return new class extends Migration
             $table->foreignId('consultation_id')->constrained('consultations')->cascadeOnDelete();
             $table->foreignId('constante_id')->constrained('constantes')->restrictOnDelete();
             $table->string('value')->nullable();
-            $table->string('unit')->nullable();
-            $table->string('normality_status')->nullable();
             $table->text('comment')->nullable();
             $table->timestamps();
 

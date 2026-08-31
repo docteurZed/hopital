@@ -7,7 +7,10 @@ import { ChevronLeft } from 'lucide-vue-next'
 import { AdminWrapper } from '../components'
 import { UserFormWizard } from './components'
 import { useUserEditorData, useUsers } from '@/composables'
+import { useAuthStore } from '@/stores'
+import { PermissionEnum } from '@/types'
 
+const auth = useAuthStore()
 const router = useRouter()
 const { createUser, validationErrors } = useUsers()
 const { roles, permissions, unitOptions, loadDependencies, loading } = useUserEditorData()
@@ -39,8 +42,8 @@ async function submit(payload: any) {
 <template>
     <AdminWrapper title="Ajouter un personnel">
         <template #actions>
-            <Button variant="outline" class="gap-2" @click="router.push({ name: 'admin.users' })">
-                <ChevronLeft class="w-4 h-4" /> Retour a la liste
+            <Button v-if="auth.can(PermissionEnum.VIEW_USERS)" variant="outline" class="gap-2" @click="router.push({ name: 'admin.users' })">
+                <ChevronLeft class="w-4 h-4" /> Retour à la liste
             </Button>
         </template>
 

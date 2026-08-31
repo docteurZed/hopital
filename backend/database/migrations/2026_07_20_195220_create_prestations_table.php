@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ModuleTypeEnum;
 use App\Enums\PrestationTypeEnum;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -20,6 +21,7 @@ return new class extends Migration
 
             $table->string('name');
             $table->enum('type', PrestationTypeEnum::values());
+            $table->enum('module_type', ModuleTypeEnum::values())->default('none');
             $table->text('description')->nullable();
 
             $table->boolean('is_active')->default(false);

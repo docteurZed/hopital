@@ -3,8 +3,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-    Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-    Spinner, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+    Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components'
 import { AdminListToolbar, AdminServerPagination, AdminWrapper } from '../components'
 import { Users, UserPlus, UserMinus, Eye, Pencil, Search, Trash } from 'lucide-vue-next'
@@ -118,7 +117,7 @@ onMounted(async () => {
     <AdminWrapper title="Patients">
         <template #actions>
             <AdminListToolbar :search="tableSearch" placeholder="Nom, téléphone, référence..."
-                action-label="Ajouter un patient" @update:search="onSearchInput" @search="submitSearch"
+                action-label="Ajouter un patient" :permission="PermissionEnum.CREATE_PATIENTS" @update:search="onSearchInput" @search="submitSearch"
                 @action="openAdd" />
         </template>
 

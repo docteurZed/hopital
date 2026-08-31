@@ -11,18 +11,21 @@ class CareExecutionPlanRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return (bool) $this->user()?->can(PermissionEnum::UPDATE_VISITS->value);
+        return (bool) $this->user()?->can(PermissionEnum::CREATE_CARE->value);
     }
 
     public function rules(): array
     {
         return [
-            'provider_id' => ['nullable', 'integer', 'exists:users,id'],
             'status' => ['nullable', Rule::in(CareExecutionStatusEnum::values())],
             'planned_at' => ['nullable', 'date'],
             'started_at' => ['nullable', 'date'],
             'completed_at' => ['nullable', 'date'],
             'details' => ['nullable', 'string'],
+            'dose' => ['nullable', 'string', 'max:255'],
+            'has_incident' => ['sometimes', 'boolean'],
+            'incident_notes' => ['required_if:has_incident,true', 'nullable', 'string', 'max:2000'],
+            'cancellation_reason' => ['required_if:status,cancelled', 'nullable', 'string', 'max:500'],
         ];
     }
 }

@@ -14,12 +14,14 @@ return new class extends Migration
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
             $table->foreignId('visit_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('parent_order_id')->nullable()->constrained('orders')->nullOnDelete();
             $table->foreignId('unit_id')->nullable()->nullOnDelete();
-            $table->foreignId('requested_by')->nullable()->constrained('users')->nullOnDelete();
+            
             $table->string('reference')->unique();
-            $table->enum('priority', ['routine', 'urgent', 'stat'])->default('routine');
-            $table->enum('status', ['draft', 'requested', 'in_progress', 'completed', 'cancelled'])->default('requested');
+            $table->enum('priority', ['routine', 'urgent'])->default('routine');
+            $table->enum('status', [
+                'draft', 'requested', 'in_progress',
+                'completed', 'cancelled'
+            ])->default('requested');
             $table->text('notes')->nullable();
             $table->timestamps();
 

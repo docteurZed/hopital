@@ -13,13 +13,29 @@ return new class extends Migration
     {
         Schema::create('medications', function (Blueprint $table) {
             $table->id();
-            $table->string('name');
+            $table->foreignId('medication_brand_id')
+                ->constrained()
+                ->onDelete('cascade');
+            $table->foreignId('medication_dci_id')
+                ->constrained()
+                ->onDelete('cascade');
+            $table->foreignId('medication_form_id')
+                ->constrained()
+                ->onDelete('cascade');
+            $table->foreignId('medication_route_id')
+                ->constrained()
+                ->onDelete('cascade');
+
             $table->string('code')->nullable()->unique();
-            $table->text('description')->nullable();
+
+            $table->string('dose')->nullable();
+
             $table->boolean('is_active')->default(true);
             $table->timestamps();
 
-            $table->unique(['name', 'code']);
+            $table->index(['medication_dci_id', 'medication_form_id']);
+            $table->index('medication_brand_id');
+            $table->index('medication_route_id');
         });
     }
 

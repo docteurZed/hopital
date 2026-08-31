@@ -11,7 +11,7 @@ class LaboratorySpecimenStoreRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return (bool) $this->user()?->can(PermissionEnum::UPDATE_VISITS->value);
+        return (bool) $this->user()?->can(PermissionEnum::CREATE_LABORATORY->value);
     }
 
     public function rules(): array

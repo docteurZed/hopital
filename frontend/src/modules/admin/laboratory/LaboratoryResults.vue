@@ -1,242 +1,58 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { AdminWrapper, AdminListToolbar, AdminServerPagination } from '../components'
-import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Field, FieldLabel, Input, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@/components'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components'
+import { AdminListToolbar, AdminServerPagination, AdminWrapper } from '../components'
 import { LaboratoryService } from '@/services'
 import type { LaboratoryResultRecord, PaginationMeta } from '@/types'
+import { CheckCircle, Clock3, Eye, FlaskConical, Printer, Search } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
-import { Pencil, Plus, CheckCircle, Clock, Beaker } from 'lucide-vue-next'
+import { formatDate } from '@/lib/utils'
+import { printLaboratoryResult } from '@/lib/laboratory-result-print'
 
+const router = useRouter()
 const search = ref('')
 const results = ref<LaboratoryResultRecord[]>([])
-const meta = ref<PaginationMeta>({ current_page: 1, last_page: 1, per_page: 10, total: 0 })
 const loading = ref(false)
+const meta = ref<PaginationMeta>({ current_page: 1, last_page: 1, per_page: 10, total: 0 })
+const pendingCount = computed(() => results.value.filter((result) => !result.validated_at).length)
+const validatedCount = computed(() => results.value.filter((result) => result.validated_at).length)
 
-const resultDialogOpen = ref(false)
-const resultMode = ref<'create' | 'edit' | 'view' | null>(null)
-const selectedResult = ref<any>(null)
-const submitting = ref(false)
-
-const form = ref({
-    order_item_id: '',
-    conclusion: '',
-    analytes: [] as { analyte_name: string; value: string }[],
-})
-
-const formErrors = ref<Record<string, string>>({})
-
-async function fetchResults(page = 1) {
+async function fetchResults(page = 1, perPage = meta.value.per_page) {
     loading.value = true
     try {
-        const response = await LaboratoryService.getResults({ page, per_page: meta.value.per_page, search: search.value })
-        results.value = response.data || []
-        meta.value = response.meta || { current_page: 1, last_page: 1, per_page: 10, total: 0 }
-    } catch {
-        toast.error('Erreur lors du chargement.')
-    } finally {
-        loading.value = false
-    }
+        const response = await LaboratoryService.getResults({ page, per_page: perPage, search: search.value.trim() || undefined })
+        results.value = response.data
+        meta.value = response.meta
+    } catch (error: any) { toast.error(error?.message ?? 'Impossible de charger les résultats.') }
+    finally { loading.value = false }
 }
-
-function submitSearch() {
-    fetchResults(1)
+function openResult(result: LaboratoryResultRecord) { router.push({ name: 'admin.laboratory.results.view', params: { orderItemId: result.order_item_id } }) }
+function patientName(result: LaboratoryResultRecord) { return result.order_item?.order?.visit?.patient?.full_name ?? 'Patient non renseigné' }
+function examName(result: LaboratoryResultRecord) { return result.order_item?.prestation_unit?.prestation?.name ?? `Analyse #${result.order_item_id}` }
+function interpreterLabel(result: LaboratoryResultRecord) {
+    if (!result.validated_at) return 'Non interprété'
+    return `${formatDate(result.validated_at, true)}${result.validator?.full_name ? ` · ${result.validator.full_name}` : ''}`
 }
-
-function onSearchInput(value: string) {
-    search.value = value
-    if (value.trim() === '') fetchResults(1)
+function printResult(result: LaboratoryResultRecord) {
+    const printed = printLaboratoryResult({
+        patientName: patientName(result),
+        visitId: result.order_item?.order?.visit?.id ?? '—',
+        examinationName: examName(result),
+        items: result.items ?? [],
+        conclusion: result.conclusion ?? '',
+    })
+    if (!printed) toast.error('Impossible d’imprimer le résultat.')
 }
-
-function openAdd() {
-    selectedResult.value = null
-    resultMode.value = 'create'
-    form.value = {
-        order_item_id: '',
-        conclusion: '',
-        analytes: [{ analyte_name: '', value: '' }],
-    }
-    formErrors.value = {}
-    resultDialogOpen.value = true
-}
-
-function openEdit(result: any) {
-    selectedResult.value = result
-    resultMode.value = 'edit'
-    form.value = { ...result }
-    formErrors.value = {}
-    resultDialogOpen.value = true
-}
-
-function openView(result: any) {
-    selectedResult.value = result
-    resultMode.value = 'view'
-    resultDialogOpen.value = true
-}
-
-function closeResultDialog() {
-    resultDialogOpen.value = false
-    resultMode.value = null
-    selectedResult.value = null
-    submitting.value = false
-}
-
-function addAnalyte() {
-    form.value.analytes.push({ analyte_name: '', value: '' })
-}
-
-function removeAnalyte(index: number) {
-    form.value.analytes.splice(index, 1)
-}
-
-async function submitForm() {
-    if (submitting.value) return
-    submitting.value = true
-    try {
-        // À connecter avec le vrai service
-        toast.success(resultMode.value === 'create' ? 'Résultat enregistré.' : 'Résultat mis à jour.')
-        await fetchResults()
-        closeResultDialog()
-    } catch {
-        toast.error('Une erreur est survenue.')
-    } finally {
-        submitting.value = false
-    }
-}
-
-const statuses = {
-    pending: { label: 'En attente', color: 'bg-yellow-100 text-yellow-700', icon: Clock },
-    validated: { label: 'Validé', color: 'bg-green-100 text-green-700', icon: CheckCircle },
-}
-
+function clearSearch() { search.value = ''; fetchResults() }
 onMounted(fetchResults)
 </script>
 
 <template>
     <AdminWrapper title="Laboratoire - Résultats">
-        <template #actions>
-            <AdminListToolbar
-                :search="search"
-                placeholder="Analyte, conclusion..."
-                action-label="Nouveau résultat"
-                @update:search="onSearchInput"
-                @search="submitSearch"
-                @action="openAdd"
-            />
-        </template>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-            <div class="rounded-2xl border bg-card p-4 flex flex-col gap-1">
-                <div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-1">
-                    <Beaker class="w-4 h-4 text-slate-500" />
-                </div>
-                <p class="text-2xl font-bold leading-none">{{ meta.total }}</p>
-                <p class="text-xs text-muted-foreground">Total</p>
-            </div>
-            <div class="rounded-2xl border bg-card p-4 flex flex-col gap-1">
-                <div class="w-8 h-8 rounded-lg bg-yellow-50 dark:bg-yellow-950 flex items-center justify-center mb-1">
-                    <Clock class="w-4 h-4 text-yellow-600" />
-                </div>
-                <p class="text-2xl font-bold leading-none text-yellow-600">{{ results.filter(r => r.status === 'pending').length }}</p>
-                <p class="text-xs text-muted-foreground">En attente</p>
-            </div>
-            <div class="rounded-2xl border bg-card p-4 flex flex-col gap-1">
-                <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center mb-1">
-                    <CheckCircle class="w-4 h-4 text-emerald-600" />
-                </div>
-                <p class="text-2xl font-bold leading-none text-emerald-600">{{ results.filter(r => r.validated_at).length }}</p>
-                <p class="text-xs text-muted-foreground">Validés</p>
-            </div>
-        </div>
-
-        <div class="rounded-2xl border overflow-hidden">
-            <Table>
-                <TableHeader>
-                    <TableRow class="bg-muted/20 hover:bg-muted/20 border-b">
-                        <TableHead>ID</TableHead>
-                        <TableHead>Order Item</TableHead>
-                        <TableHead>Conclusion</TableHead>
-                        <TableHead>Analytes</TableHead>
-                        <TableHead>Statut</TableHead>
-                        <TableHead>Actions</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    <template v-if="loading">
-                        <TableRow v-for="i in 5" :key="i" class="animate-pulse border-b">
-                            <TableCell v-for="col in 6" :key="col">
-                                <div class="h-4 bg-muted rounded-full" :style="{ width: Math.random() * 40 + 40 + '%' }" />
-                            </TableCell>
-                        </TableRow>
-                    </template>
-                    <template v-else>
-                        <TableRow v-for="result in results" :key="result.id" class="group border-b hover:bg-muted/10">
-                            <TableCell class="font-medium">#{{ result.id }}</TableCell>
-                            <TableCell><code class="text-xs bg-muted px-2 py-1 rounded">{{ result.order_item_id }}</code></TableCell>
-                            <TableCell class="text-sm">{{ result.conclusion || '—' }}</TableCell>
-                            <TableCell class="text-xs">{{ result.items?.length || 0 }}</TableCell>
-                            <TableCell>
-                                <span v-if="result.validated_at" class="text-xs px-2 py-1 rounded bg-green-100 text-green-700">Validé</span>
-                                <span v-else class="text-xs px-2 py-1 rounded bg-yellow-100 text-yellow-700">En attente</span>
-                            </TableCell>
-                            <TableCell class="space-x-2">
-                                <Button size="sm" variant="outline" @click="openView(result)">Voir</Button>
-                                <Button size="sm" variant="outline" @click="openEdit(result)"><Pencil class="w-4 h-4" /></Button>
-                            </TableCell>
-                        </TableRow>
-                        <TableRow v-if="results.length === 0">
-                            <TableCell colspan="6" class="text-center text-muted-foreground py-8">Aucun résultat trouvé.</TableCell>
-                        </TableRow>
-                    </template>
-                </TableBody>
-            </Table>
-        </div>
-
-        <AdminServerPagination :meta="meta" @change="fetchResults" />
-
-        <Dialog v-model:open="resultDialogOpen">
-            <DialogContent class="max-w-2xl">
-                <DialogHeader>
-                    <DialogTitle>{{ resultMode === 'create' ? 'Nouveau résultat' : resultMode === 'edit' ? 'Modifier le résultat' : 'Détails du résultat' }}</DialogTitle>
-                </DialogHeader>
-                <div v-if="resultMode !== 'view'" class="space-y-4">
-                    <Field>
-                        <FieldLabel>Order Item</FieldLabel>
-                        <Input v-model="form.order_item_id" type="number" placeholder="ID" />
-                    </Field>
-                    <Field>
-                        <FieldLabel>Conclusion</FieldLabel>
-                        <Textarea v-model="form.conclusion" placeholder="Conclusion générale..." />
-                    </Field>
-                    <div class="border-t pt-4">
-                        <h3 class="font-semibold mb-3">Analytes</h3>
-                        <div class="space-y-2 mb-3">
-                            <div v-for="(a, idx) in form.analytes" :key="idx" class="grid grid-cols-2 gap-2">
-                                <Input v-model="a.analyte_name" placeholder="Nom de l'analyte" />
-                                <Input v-model="a.value" placeholder="Valeur" />
-                            </div>
-                        </div>
-                        <Button size="sm" variant="outline" @click="addAnalyte"><Plus class="w-4 h-4 mr-2" /> Ajouter</Button>
-                    </div>
-                </div>
-                <div v-else class="space-y-2">
-                    <div>
-                        <p class="text-xs text-muted-foreground">Conclusion</p>
-                        <p class="whitespace-pre-wrap text-sm">{{ selectedResult?.conclusion || '—' }}</p>
-                    </div>
-                    <div>
-                        <p class="text-xs text-muted-foreground mb-2">Analytes</p>
-                        <div class="space-y-1">
-                            <div v-for="(item, idx) in selectedResult?.items" :key="idx" class="text-xs bg-muted/30 p-2 rounded">
-                                {{ item.analyte_name }}: {{ item.value }}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <DialogFooter v-if="resultMode !== 'view'">
-                    <Button variant="outline" @click="closeResultDialog">Annuler</Button>
-                    <Button :disabled="submitting" @click="submitForm">Enregistrer</Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <template #actions><AdminListToolbar :search="search" placeholder="Patient, analyse..." @update:search="(value) => search = value" @search="() => fetchResults(1)" @clear="clearSearch" /></template>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6"><div class="rounded-2xl border bg-card p-4"><FlaskConical class="w-4 h-4 text-slate-500 mb-2"/><p class="text-2xl font-bold">{{ meta.total }}</p><p class="text-xs text-muted-foreground">Résultats</p></div><div class="rounded-2xl border bg-card p-4"><Clock3 class="w-4 h-4 text-amber-600 mb-2"/><p class="text-2xl font-bold text-amber-600">{{ pendingCount }}</p><p class="text-xs text-muted-foreground">À valider</p></div><div class="rounded-2xl border bg-card p-4"><CheckCircle class="w-4 h-4 text-emerald-600 mb-2"/><p class="text-2xl font-bold text-emerald-600">{{ validatedCount }}</p><p class="text-xs text-muted-foreground">Validés</p></div></div>
+        <div class="rounded-2xl border overflow-hidden shadow-sm"><Table><TableHeader><TableRow class="bg-muted/20"><TableHead>Patient</TableHead><TableHead>Analyse</TableHead><TableHead>Interprétation</TableHead><TableHead>Statut</TableHead><TableHead>Actions</TableHead></TableRow></TableHeader><TableBody><template v-if="loading"><TableRow v-for="item in 6" :key="item" class="animate-pulse"><TableCell v-for="column in 5" :key="column"><div class="h-4 rounded bg-muted"/></TableCell></TableRow></template><template v-else><TableRow v-for="result in results" :key="result.id" class="hover:bg-muted/10"><TableCell><p class="font-medium">{{ patientName(result) }}</p><p class="text-xs text-muted-foreground">Admission #{{ result.order_item?.order?.visit?.id ?? '—' }}</p></TableCell><TableCell><p class="font-medium">{{ examName(result) }}</p><p class="text-xs text-muted-foreground">{{ result.items?.length ?? 0 }} paramètre(s)</p></TableCell><TableCell class="text-sm text-muted-foreground">{{ interpreterLabel(result) }}</TableCell><TableCell><Badge :variant="result.validated_at ? 'default' : 'outline'">{{ result.validated_at ? 'Interprété' : 'À interpréter' }}</Badge></TableCell><TableCell><div class="flex items-center gap-1"><Button variant="ghost" size="icon" title="Voir le résultat" @click="openResult(result)"><Eye class="w-4 h-4"/></Button><Button variant="ghost" size="icon" title="Imprimer le résultat" @click="printResult(result)"><Printer class="w-4 h-4"/></Button></div></TableCell></TableRow><TableRow v-if="!results.length"><TableCell colspan="5" class="py-8 text-center text-muted-foreground"><Search class="mx-auto mb-2 w-5 h-5 opacity-40"/>Aucun résultat.</TableCell></TableRow></template></TableBody></Table></div>
+        <AdminServerPagination :total="meta.total" :current-page="meta.current_page" :last-page="meta.last_page" :per-page="meta.per_page" @page-change="(page) => fetchResults(page)" @per-page-change="(perPage) => fetchResults(1, perPage)"/>
     </AdminWrapper>
 </template>

@@ -5,16 +5,19 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\PermissionEnum;
 use App\Enums\VisitStatusEnum;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\AdmissionOpenVisitRequest;
 use App\Http\Requests\Admin\VisitUpdateRequest;
+use App\Http\Resources\Admin\PatientResource;
 use App\Http\Resources\Admin\VisitResource;
 use App\Models\Visit;
-use App\Services\Admin\VisitWorkflowService;
+use App\Services\Admin\VisitService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Models\Patient;
 
 class VisitController extends Controller
 {
-    public function __construct(private readonly VisitWorkflowService $visitService) {}
+    public function __construct(private readonly VisitService $visitService) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -45,6 +48,31 @@ class VisitController extends Controller
                 'total' => $paginator->total(),
             ],
             'stats' => $result['stats'],
+        ]);
+    }
+
+    public function store(AdmissionOpenVisitRequest $request): JsonResponse
+    {
+        $visit = $this->visitService->create($request->validated(), $request->user());
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Visite ouverte avec succès',
+            'data' => new VisitResource($visit),
+        ], 201);
+    }
+
+    public function context(Patient $patient): JsonResponse
+    {
+        $data = $this->visitService->patientContext($patient->id);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Contexte patient récupéré avec succès',
+            'data' => [
+                'patient' => new PatientResource($data['patient']),
+                'active_visit' => $data['active_visit'] ? new VisitResource($data['active_visit']) : null,
+            ],
         ]);
     }
 

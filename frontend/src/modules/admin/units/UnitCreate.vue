@@ -7,7 +7,10 @@ import { ChevronLeft } from 'lucide-vue-next'
 import { AdminWrapper } from '../components'
 import { useUnits } from '@/composables'
 import { UnitFormWizard } from './components'
+import { useAuthStore } from '@/stores'
+import { PermissionEnum } from '@/types'
 
+const auth = useAuthStore()
 const router = useRouter()
 const {
     createUnit,
@@ -36,7 +39,7 @@ async function submit(payload: any) {
 <template>
     <AdminWrapper title="Ajouter une unité">
         <template #actions>
-            <Button variant="outline" class="gap-2" @click="router.push({ name: 'admin.units' })">
+            <Button v-if="auth.can(PermissionEnum.VIEW_USERS)" variant="outline" class="gap-2" @click="router.push({ name: 'admin.units' })">
                 <ChevronLeft class="w-4 h-4" /> Retour a la liste
             </Button>
         </template>

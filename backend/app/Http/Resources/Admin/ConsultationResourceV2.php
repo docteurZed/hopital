@@ -7,6 +7,11 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class ConsultationResourceV2 extends JsonResource
 {
+    public function __construct($resource, private readonly array $abnormalFlags = [])
+    {
+        parent::__construct($resource);
+    }
+
     public function toArray(Request $request): array
     {
         return [
@@ -24,13 +29,17 @@ class ConsultationResourceV2 extends JsonResource
             'order_item' => new OrderItemResource($this->whenLoaded('orderItem')),
             'constantes' => $this->whenLoaded('constantes', function () {
                 return $this->constantes->map(function ($item) {
+                    $flag = $this->abnormalFlags[$item->id] ?? null;
+
                     return [
                         'id' => $item->id,
                         'constante_id' => $item->constante_id,
                         'value' => $item->value,
-                        'unit' => $item->unit,
-                        'normality_status' => $item->normality_status,
+                        'unit' => $item->constante?->unit,
                         'comment' => $item->comment,
+                        'abnormal' => $flag['abnormal'] ?? null,
+                        'reference_min' => $flag['reference_min'] ?? null,
+                        'reference_max' => $flag['reference_max'] ?? null,
                         'constante' => $item->relationLoaded('constante') ? [
                             'id' => $item->constante?->id,
                             'name' => $item->constante?->name,
@@ -44,9 +53,10 @@ class ConsultationResourceV2 extends JsonResource
                         'id' => $item->id,
                         'medical_info_id' => $item->medical_info_id,
                         'value' => $item->value,
+                        'comment' => $item->comment,
                         'medical_info' => $item->relationLoaded('medicalInfo') ? [
                             'id' => $item->medicalInfo?->id,
-                            'name' => $item->medicalInfo?->name,
+                            'label' => $item->medicalInfo?->label,
                         ] : null,
                     ];
                 });

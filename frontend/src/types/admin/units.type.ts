@@ -25,7 +25,7 @@ export interface UnitDto {
     type: UnitType | null
     description: string | ''
     is_active: boolean
-    prestation_ids: number[] | []
+    prestation_ids: number[]
 }
 
 export interface UnitListQuery {
