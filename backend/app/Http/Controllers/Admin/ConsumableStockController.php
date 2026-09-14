@@ -29,7 +29,7 @@ class ConsumableStockController extends Controller
             'low_stock' => ['nullable', 'boolean'],
         ]);
 
-        $paginator = $this->service->paginate($filters);
+        $paginator = $this->service->paginate($filters, $request->user());
 
         return response()->json([
             'status' => true,
@@ -45,7 +45,7 @@ class ConsumableStockController extends Controller
 
     public function store(ConsumableStockRequest $request): JsonResponse
     {
-        $stock = $this->service->create($request->validated());
+        $stock = $this->service->create($request->validated(), $request->user());
 
         return response()->json([
             'status' => true,
@@ -56,7 +56,7 @@ class ConsumableStockController extends Controller
 
     public function update(ConsumableStockRequest $request, ConsumableStock $consumableStock): JsonResponse
     {
-        $stock = $this->service->update($consumableStock, $request->validated());
+        $stock = $this->service->update($consumableStock, $request->validated(), $request->user());
 
         return response()->json([
             'status' => true,
@@ -75,7 +75,7 @@ class ConsumableStockController extends Controller
             'visit_id' => ['nullable', 'integer', 'exists:visits,id'],
         ]);
 
-        $paginator = $this->service->issuances($filters);
+        $paginator = $this->service->issuances($filters, $request->user());
 
         return response()->json([
             'status' => true,

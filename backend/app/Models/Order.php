@@ -11,6 +11,7 @@ class Order extends Model
 {
     protected $fillable = [
         'visit_id',
+        'encounter_id',
         'unit_id',
         'reference',
         'priority',
@@ -60,6 +61,11 @@ class Order extends Model
         return $this->belongsTo(Visit::class);
     }
 
+    public function encounter()
+    {
+        return $this->belongsTo(Encounter::class);
+    }
+
     public function unit()
     {
         return $this->belongsTo(Unit::class, 'unit_id');
@@ -74,4 +80,10 @@ class Order extends Model
     {
         return $this->hasMany(Prescription::class);
     }
+
+    public function appointments()
+    {
+        return $this->hasMany(Appointment::class);
+    }
 }
+

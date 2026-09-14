@@ -10,6 +10,7 @@ import {
     Layers,
     Cog,
     Banknote,
+    BedDouble,
     ClipboardList,
     Clock3,
     Activity,
@@ -119,7 +120,7 @@ const navEntries: NavEntry[] = [
                         permission: PermissionEnum.VIEW_CONSULTATIONS,
                     },
                     {
-                        name: 'Dossiers de consultation',
+                        name: 'Consultations',
                         routeName: 'admin.consultations',
                         icon: Activity,
                         permission: PermissionEnum.VIEW_CONSULTATIONS,
@@ -140,6 +141,12 @@ const navEntries: NavEntry[] = [
                                 routeName: 'admin.medical-infos',
                                 icon: ShieldAlert,
                                 permission: PermissionEnum.VIEW_MEDICAL_INFOS,
+                            },
+                            {
+                                name: 'Modèles de consultation',
+                                routeName: 'admin.consultations.templates',
+                                icon: ClipboardList,
+                                permission: PermissionEnum.UPDATE_SETTINGS,
                             },
                         ],
                     },
@@ -181,7 +188,7 @@ const navEntries: NavEntry[] = [
                         items: [
                             {
                                 name: 'Paramètres d’examens',
-                                routeName: 'admin.exam-parameters',
+                                routeName: 'admin.laboratory.exam-parameters',
                                 icon: ChartBarStacked,
                                 permission: PermissionEnum.VIEW_PRESTATIONS,
                             },
@@ -213,7 +220,7 @@ const navEntries: NavEntry[] = [
                         items: [
                             {
                                 name: 'Paramètres d’examens',
-                                routeName: 'admin.exam-parameters',
+                                routeName: 'admin.imaging.exam-parameters',
                                 icon: ChartBarStacked,
                                 permission: PermissionEnum.VIEW_PRESTATIONS,
                             },
@@ -233,10 +240,23 @@ const navEntries: NavEntry[] = [
                         permission: PermissionEnum.VIEW_CARE,
                     },
                     {
-                        name: 'Exécutions de soins',
+                        name: 'Historique des soins',
                         routeName: 'admin.care.executions',
                         icon: ClipboardList,
                         permission: PermissionEnum.VIEW_CARE,
+                    },
+                    {
+                        type: 'group',
+                        key: 'prise_en_charge.care.settings',
+                        name: 'Paramètres',
+                        items: [
+                            {
+                                name: 'Modèles de soins',
+                                routeName: 'admin.care.templates',
+                                icon: ClipboardList,
+                                permission: PermissionEnum.UPDATE_SETTINGS,
+                            },
+                        ],
                     },
                 ],
             },
@@ -250,6 +270,12 @@ const navEntries: NavEntry[] = [
                         routeName: 'admin.clinical.hospitalizations.queue',
                         icon: Building2,
                         permission: PermissionEnum.VIEW_HOSPITALIZATIONS,
+                    },
+                    {
+                        name: 'Chambres et lits',
+                        routeName: 'admin.hospitalizations.configuration',
+                        icon: BedDouble,
+                        permission: PermissionEnum.MANAGE_HOSPITALIZATIONS,
                     },
                 ],
             },
@@ -272,6 +298,12 @@ const navEntries: NavEntry[] = [
                 routeName: 'admin.billing.cash-sessions',
                 icon: Banknote,
                 permission: PermissionEnum.MANAGE_CASH_SESSIONS,
+            },
+            {
+                name: 'Comptabilité centrale',
+                routeName: 'admin.accounting',
+                icon: ChartBarStacked,
+                permission: PermissionEnum.VIEW_ACCOUNTING,
             },
             {
                 type: 'group',

@@ -10,6 +10,7 @@ defineProps<{
     placeholder?: string
     actionLabel?: string
     permission?: string
+    actionsClass?: string
 }>()
 
 const emit = defineEmits<{
@@ -53,7 +54,7 @@ function clearSearch() {
             </button>
         </div>
 
-        <div class="flex items-center gap-3 ml-auto">
+        <div class="flex items-center gap-3" :class="actionsClass ?? 'ml-auto'">
             <slot />
 
             <template v-if="permission">

@@ -11,13 +11,17 @@ use App\Http\Resources\Admin\PatientResource;
 use App\Http\Resources\Admin\VisitResource;
 use App\Models\Visit;
 use App\Services\Admin\VisitService;
+use App\Services\Admin\UnitAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use App\Models\Patient;
 
 class VisitController extends Controller
 {
-    public function __construct(private readonly VisitService $visitService) {}
+    public function __construct(
+        private readonly VisitService $visitService,
+        private readonly UnitAccessService $unitAccess,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -31,7 +35,6 @@ class VisitController extends Controller
             'date' => ['nullable', 'in:today'],
             'patient_id' => ['nullable', 'integer', 'exists:patients,id'],
             'unit_id' => ['nullable', 'integer', 'exists:units,id'],
-            'order_type' => ['nullable', 'string'],
         ]);
 
         $result = $this->visitService->paginate($filters, $request->user());
@@ -72,6 +75,7 @@ class VisitController extends Controller
             'data' => [
                 'patient' => new PatientResource($data['patient']),
                 'active_visit' => $data['active_visit'] ? new VisitResource($data['active_visit']) : null,
+                'open_episodes' => $data['open_episodes'],
             ],
         ]);
     }
@@ -91,6 +95,7 @@ class VisitController extends Controller
 
     public function update(VisitUpdateRequest $request, Visit $visit): JsonResponse
     {
+        $this->ensureVisitAccess($request, $visit);
         $updated = $this->visitService->update($visit, $request->validated());
 
         return response()->json([
@@ -103,6 +108,7 @@ class VisitController extends Controller
     public function close(Request $request, Visit $visit): JsonResponse
     {
         $this->ensurePermission($request, PermissionEnum::COMPLETE_VISITS->value);
+        $this->ensureVisitAccess($request, $visit);
 
         $closed = $this->visitService->close($visit);
 
@@ -113,9 +119,26 @@ class VisitController extends Controller
         ]);
     }
 
+    public function closeClinical(Request $request, Visit $visit): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::COMPLETE_VISITS->value);
+        $this->ensureVisitAccess($request, $visit);
+
+        return response()->json(['status' => true, 'data' => new VisitResource($this->visitService->closeClinical($visit))]);
+    }
+
+    public function closeFinancial(Request $request, Visit $visit): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::RECORD_PAYMENTS->value);
+        $this->ensureVisitAccess($request, $visit);
+
+        return response()->json(['status' => true, 'data' => new VisitResource($this->visitService->closeFinancial($visit))]);
+    }
+
     public function cancel(Request $request, Visit $visit): JsonResponse
     {
         $this->ensurePermission($request, PermissionEnum::UPDATE_VISITS->value);
+        $this->ensureVisitAccess($request, $visit);
 
         $cancelled = $this->visitService->update($visit, [
             'status' => VisitStatusEnum::CANCELLED->value,
@@ -134,5 +157,10 @@ class VisitController extends Controller
         if (!$request->user() || !$request->user()->can($permission)) {
             abort(403, 'Vous n\'êtes pas autorisé à effectuer cette action.');
         }
+    }
+
+    private function ensureVisitAccess(Request $request, Visit $visit): void
+    {
+        abort_unless($request->user() && $this->unitAccess->canAccessVisit($request->user(), $visit), 403);
     }
 }

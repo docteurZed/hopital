@@ -6,6 +6,7 @@ import type { PatientInsurance } from './patients.type'
 export interface Visits {
     id: number
     patient_id: number
+    encounter_id: number | null
     reference: string
     status: VisitStatus
     arrival_at: string | null
@@ -23,6 +24,12 @@ export interface Visits {
         birth_date: string | null
         phone: string | null
         insurances?: PatientInsurance[]
+    }
+    encounter?: {
+        id: number
+        episode_of_care_id: number
+        type: 'initial' | 'follow_up' | 'referral' | 'emergency'
+        status: 'scheduled' | 'in_progress' | 'completed' | 'cancelled'
     }
     orders?: Order[]
 }

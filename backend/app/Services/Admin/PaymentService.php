@@ -26,16 +26,25 @@ class PaymentService
                 ]);
             }
 
-            $payerType = PaymentPayerTypeEnum::PATIENT->value;
-            $insuranceId = null;
+            $payerType = $data['payer_type'] ?? PaymentPayerTypeEnum::PATIENT->value;
+            $insuranceId = $data['insurance_id'] ?? null;
             $paymentMethod = $data['payment_method'] ?? null;
 
-            $cashSession = CashSession::query()
-                ->where('user_id', $user->id)
-                ->where('status', CashSessionStatusEnum::OPEN->value)
-                ->first();
+            if ($payerType === PaymentPayerTypeEnum::INSURANCE->value && (int) $billing->insurance_id !== (int) $insuranceId) {
+                throw ValidationException::withMessages([
+                    'insurance_id' => ['Cette assurance ne correspond pas à la facture.'],
+                ]);
+            }
 
-            if (!$cashSession) {
+            $cashSession = null;
+            if ($paymentMethod === 'cash') {
+                $cashSession = CashSession::query()
+                    ->where('user_id', $user->id)
+                    ->where('status', CashSessionStatusEnum::OPEN->value)
+                    ->first();
+            }
+
+            if ($paymentMethod === 'cash' && !$cashSession) {
                 throw ValidationException::withMessages([
                     'cash_session' => ['Ouvrez votre caisse avant d\'enregistrer un paiement.'],
                 ]);
@@ -44,7 +53,7 @@ class PaymentService
             $payment = Payment::query()->create([
                 'visit_id' => $billing->visit_id,
                 'billing_id' => $billing->id,
-                'cash_session_id' => $cashSession->id,
+                'cash_session_id' => $cashSession?->id,
                 'amount' => $amount,
                 'payer_type' => $payerType,
                 'insurance_id' => $insuranceId,
@@ -94,6 +103,13 @@ class PaymentService
             $billing->refresh()->loadMissing('items.orderItem');
             $billingService->refreshBillingAmounts($billing);
             $billingService->refreshBillingItemStatuses($billing);
+
+            app(AccountingService::class)->postPayment($payment, $user);
+
+            app(AuditLogService::class)->record($user, 'payment.recorded', $payment, [
+                'visit_id' => $billing->visit_id,
+                'patient_id' => $billing->visit?->patient_id,
+            ], [], $payment->only(['reference', 'amount', 'payer_type', 'insurance_id', 'payment_method', 'paid_at']));
 
             return [
                 'payment' => $payment->fresh(['allocations.billingItem', 'insurance', 'recorder']),

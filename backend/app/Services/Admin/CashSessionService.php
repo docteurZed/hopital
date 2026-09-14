@@ -11,17 +11,21 @@ use Illuminate\Validation\ValidationException;
 
 class CashSessionService
 {
-    public function paginate(array $filters = []): LengthAwarePaginator
+    public function paginate(array $filters = [], ?User $user = null): LengthAwarePaginator
     {
         $query = CashSession::query()
             ->with(['user', 'unit', 'remittedToUser'])
             ->latest('opened_at');
 
+        if ($user && !$this->isAdministrator($user)) {
+            $query->where('user_id', $user->id);
+        }
+
         if (!empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
-        if (!empty($filters['user_id'])) {
+        if (!empty($filters['user_id']) && (!$user || $this->isAdministrator($user))) {
             $query->where('user_id', (int) $filters['user_id']);
         }
 
@@ -111,6 +115,16 @@ class CashSessionService
 
             return $session->fresh(['user', 'unit']);
         });
+    }
+
+    public function canAccess(CashSession $session, User $user): bool
+    {
+        return $this->isAdministrator($user) || (int) $session->user_id === (int) $user->id;
+    }
+
+    private function isAdministrator(User $user): bool
+    {
+        return $user->hasAnyRole(['super_administrateur', 'administrateur']);
     }
 
     public function remit(CashSession $session, User $accountant, array $data): CashSession

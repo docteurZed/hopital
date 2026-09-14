@@ -28,9 +28,10 @@ class CareExecutionController extends Controller
             'status' => ['nullable', 'string'],
             'has_incident' => ['nullable', 'boolean'],
             'search' => ['nullable', 'string', 'max:255'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
         ]);
 
-        $paginator = $this->service->listCareExecutions($filters);
+        $paginator = $this->service->listCareExecutions($filters, $request->user());
 
         return response()->json([
             'status' => true,
@@ -64,11 +65,12 @@ class CareExecutionController extends Controller
             'visit_id' => ['nullable', 'integer', 'exists:visits,id'],
             'has_incident' => ['nullable', 'boolean'],
             'search' => ['nullable', 'string', 'max:255'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
         ]);
 
         return response()->json([
             'status' => true,
-            'data' => $this->service->careExecutionStats($filters),
+            'data' => $this->service->careExecutionStats($filters, $request->user()),
         ]);
     }
 

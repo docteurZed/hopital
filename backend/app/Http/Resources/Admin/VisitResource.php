@@ -15,6 +15,7 @@ class VisitResource extends JsonResource
         return [
             'id' => $this->id,
             'patient_id' => $this->patient_id,
+            'encounter_id' => $this->encounter_id,
             'reference' => $this->reference,
             'status' => $this->status?->value ?? $this->status,
             'arrival_at' => $this->arrival_at,
@@ -38,6 +39,14 @@ class VisitResource extends JsonResource
                 ];
             }),
             'creator' => new UserResource($this->whenLoaded('creator')),
+            'encounter' => $this->whenLoaded('encounter', function () {
+                return [
+                    'id' => $this->encounter?->id,
+                    'episode_of_care_id' => $this->encounter?->episode_of_care_id,
+                    'type' => $this->encounter?->type,
+                    'status' => $this->encounter?->status,
+                ];
+            }),
             'orders' => OrderResource::collection($this->whenLoaded('orders')),
         ];
     }

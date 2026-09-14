@@ -172,7 +172,7 @@ async function confirmToggleStatus() {
     <AdminWrapper title="Personnel">
         <template #actions>
             <AdminListToolbar :search="tableSearch" placeholder="Nom, matricule, email..."
-                action-label="Ajouter un personnel" @update:search="onSearchInput" @search="submitSearch"
+                action-label="Ajouter un personnel" :permission="PermissionEnum.CREATE_USERS" @update:search="onSearchInput" @search="submitSearch"
                 @action="openAdd" />
         </template>
 

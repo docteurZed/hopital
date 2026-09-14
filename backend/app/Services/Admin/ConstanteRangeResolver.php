@@ -15,11 +15,16 @@ class ConstanteRangeResolver
      */
     public function resolve(Constante $constante, Patient $patient, ?Carbon $at = null): ?ConstanteRange
     {
-        if (!$patient->birth_date) {
+        $at ??= now();
+
+        if ($patient->birth_date) {
+            $ageDays = $patient->birth_date->diffInDays($at);
+        } elseif ($patient->estimated_age !== null) {
+            $ageDays = (int) round((float) $patient->estimated_age * 365.25);
+        } else {
             return null;
         }
 
-        $ageDays = $patient->birth_date->diffInDays($at ?? now());
         $gender = $patient->gender?->value ?? $patient->gender;
 
         return $constante->ranges()

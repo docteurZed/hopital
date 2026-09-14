@@ -11,6 +11,7 @@ class ImagingReport extends Model
         'validated_by',
         'validated_at',
         'report',
+        'conclusion',
         'attachments',
     ];
 
@@ -30,5 +31,15 @@ class ImagingReport extends Model
     public function validator()
     {
         return $this->belongsTo(User::class, 'validated_by');
+    }
+
+    public function revisions()
+    {
+        return $this->hasMany(ImagingReportRevision::class)->orderBy('recorded_at');
+    }
+
+    public function items()
+    {
+        return $this->hasMany(ImagingReportItem::class)->orderBy('id');
     }
 }

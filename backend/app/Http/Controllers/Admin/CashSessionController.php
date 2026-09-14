@@ -28,7 +28,7 @@ class CashSessionController extends Controller
             'user_id' => ['nullable', 'integer', 'exists:users,id'],
         ]);
 
-        $paginator = $this->service->paginate($filters);
+        $paginator = $this->service->paginate($filters, $request->user());
 
         return response()->json([
             'status' => true,
@@ -57,6 +57,7 @@ class CashSessionController extends Controller
     public function show(Request $request, CashSession $cashSession): JsonResponse
     {
         $this->ensurePermission($request, PermissionEnum::MANAGE_CASH_SESSIONS->value);
+        $this->ensureSessionAccess($request, $cashSession);
 
         return response()->json([
             'status' => true,
@@ -77,6 +78,8 @@ class CashSessionController extends Controller
 
     public function close(CashSessionCloseRequest $request, CashSession $cashSession): JsonResponse
     {
+        $this->ensurePermission($request, PermissionEnum::MANAGE_CASH_SESSIONS->value);
+        $this->ensureSessionAccess($request, $cashSession);
         $session = $this->service->close($cashSession, $request->validated());
 
         return response()->json([
@@ -109,6 +112,14 @@ class CashSessionController extends Controller
         $user = $request->user();
         if (!$user || !collect($permissions)->contains(fn (string $permission) => $user->can($permission))) {
             abort(403, 'Vous n\'etes pas autorise a effectuer cette action.');
+        }
+    }
+
+    private function ensureSessionAccess(Request $request, CashSession $cashSession): void
+    {
+        $user = $request->user();
+        if (!$user || !$this->service->canAccess($cashSession, $user)) {
+            abort(403, 'Vous n\'êtes pas autorisé à accéder à cette caisse.');
         }
     }
 }

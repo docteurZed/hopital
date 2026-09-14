@@ -39,7 +39,7 @@ class CustomResetPassword extends Notification
 
         return (new MailMessage)
             ->subject("Réinitialisation de votre mot de passe")
-            ->greeting("Bonjour {$notifiable->name},")
+            ->greeting("Bonjour {$notifiable->full_name},")
             ->line("Vous recevez cet e-mail car nous avons reçu une demande de réinitialisation de votre mot de passe.")
             ->action("Réinitialiser mon mot de passe", $url)
             ->line("Ce lien est valable seulement pendant 60 minutes.")

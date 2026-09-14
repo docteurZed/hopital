@@ -50,6 +50,13 @@ class PrestationRequest extends FormRequest
             ],
             'description' => ['nullable', 'string'],
             'is_active' => ['sometimes', 'boolean'],
+            'care_profile' => ['nullable', 'array'],
+            'care_profile.category' => ['nullable', 'string', 'max:100'],
+            'care_profile.default_duration_days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'care_profile.default_frequency' => ['nullable', 'string', 'max:100'],
+            'care_profile.default_schedule_times' => ['nullable', 'array'],
+            'care_profile.default_schedule_times.*' => ['date_format:H:i'],
+            'care_profile.default_instructions' => ['nullable', 'string'],
 
             'unit_ids' => ['nullable', 'array'],
             'unit_ids.*' => ['required', 'integer', Rule::exists('units', 'id')],

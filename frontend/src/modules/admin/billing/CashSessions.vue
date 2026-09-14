@@ -39,6 +39,8 @@ const declaredAmountNumber = computed(() => declaredAmount.value === '' ? null :
 const closingVariance = computed(() => declaredAmountNumber.value === null ? 0 : Number((declaredAmountNumber.value - expectedAmount.value).toFixed(2)))
 const requiresClosingJustification = computed(() => declaredAmountNumber.value !== null && closingVariance.value !== 0)
 const detailPaymentsTotal = computed(() => (detailSession.value?.payments ?? []).reduce((total, payment) => total + Number(payment.amount || 0), 0))
+const openSessionsCount = computed(() => sessions.value.filter((session) => session.status === 'open').length)
+const expectedSessionsAmount = computed(() => sessions.value.reduce((total, session) => total + Number(session.expected_amount || 0), 0))
 
 async function loadCurrent() {
     try { currentSession.value = await CashSessionService.getCurrent() }
@@ -127,24 +129,27 @@ onMounted(() => { loadCurrent(); fetchSessions() })
 
 <template>
     <AdminWrapper title="Caisse">
-        <div class="rounded-2xl border bg-card p-6 mb-6">
-            <div v-if="currentSession" class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><Unlock class="w-5 h-5" /></div>
-                    <div>
-                        <p class="text-sm font-semibold">Caisse ouverte depuis {{ new Date(currentSession.opened_at).toLocaleString() }}</p>
-                        <p class="text-xs text-muted-foreground">Fond de départ : {{ currentSession.opening_amount }} · Montant théorique : {{ currentSession.expected_amount }}</p>
+        <div class="relative overflow-hidden rounded-2xl border bg-card mb-6">
+            <div class="h-16 bg-gradient-to-r from-primary/40 via-transparent to-primary/40" />
+            <div class="px-6 pb-6 -mt-8">
+                <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+                    <div class="flex items-end gap-3 min-w-0">
+                        <div class="w-14 h-14 rounded-full bg-background shadow-sm border flex items-center justify-center shrink-0"><Banknote class="w-6 h-6 text-primary" /></div>
+                        <div class="min-w-0"><h2 class="text-lg font-bold">Gestion de caisse</h2><p class="text-sm text-muted-foreground">Ouverture, encaissement et suivi des versements.</p><template v-if="currentSession"><p class="mt-2 text-sm font-semibold">Ouverte depuis {{ new Date(currentSession.opened_at).toLocaleString() }}</p><p class="text-xs text-muted-foreground">Fond de départ : {{ currentSession.opening_amount }} · Montant théorique : {{ currentSession.expected_amount }}</p></template></div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <Badge :variant="currentSession ? 'default' : 'outline'">{{ currentSession ? 'Caisse ouverte' : 'Aucune caisse ouverte' }}</Badge>
+                        <Button v-if="!currentSession" class="gap-2" @click="openOpenDialog"><Unlock class="w-4 h-4" /> Ouvrir ma caisse</Button>
+                        <template v-else><Button variant="outline" class="gap-2" @click="openDetailDialog(currentSession)"><Eye class="w-4 h-4" /> Détail</Button><Button variant="destructive" class="gap-2" @click="openCloseDialog"><Lock class="w-4 h-4" /> Clôturer ma caisse</Button></template>
                     </div>
                 </div>
-                <div class="flex gap-2"><Button variant="outline" class="gap-2" @click="openDetailDialog(currentSession)"><Eye class="w-4 h-4" /> Détail</Button><Button variant="destructive" class="gap-2" @click="openCloseDialog"><Lock class="w-4 h-4" /> Clôturer ma caisse</Button></div>
             </div>
-            <div v-else class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-muted flex items-center justify-center"><Banknote class="w-5 h-5 text-muted-foreground" /></div>
-                    <p class="text-sm text-muted-foreground">Vous n’avez pas de caisse ouverte pour le moment.</p>
-                </div>
-                <Button class="gap-2" @click="openOpenDialog"><Unlock class="w-4 h-4" /> Ouvrir ma caisse</Button>
-            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
+            <div class="rounded-2xl border bg-card p-4 flex flex-col gap-1"><div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center mb-1"><Banknote class="w-4 h-4 text-slate-500" /></div><p class="text-2xl font-bold leading-none">{{ meta.total }}</p><p class="text-xs text-muted-foreground">Caisses enregistrées</p></div>
+            <div class="rounded-2xl border bg-card p-4 flex flex-col gap-1"><div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center mb-1"><Unlock class="w-4 h-4 text-emerald-600" /></div><p class="text-2xl font-bold leading-none text-emerald-600">{{ openSessionsCount }}</p><p class="text-xs text-muted-foreground">Caisses ouvertes</p></div>
+            <div class="rounded-2xl border bg-card p-4 flex flex-col gap-1"><div class="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950 flex items-center justify-center mb-1"><HandCoins class="w-4 h-4 text-amber-600" /></div><p class="text-2xl font-bold leading-none text-amber-600">{{ expectedSessionsAmount.toFixed(2) }}</p><p class="text-xs text-muted-foreground">Montant théorique affiché</p></div>
         </div>
 
         <div class="rounded-2xl border overflow-hidden shadow-sm">

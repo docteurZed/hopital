@@ -15,13 +15,16 @@ class DatabaseSeeder extends Seeder
             UnitSeeder::class,
             RoleSeeder::class,
             PermissionSeeder::class,
+            AccountingSeeder::class,
             UserSeeder::class,
             SettingSeeder::class,
             ConstanteSeeder::class,
             MedicalInfoSeeder::class,
+            CareCatalogProfileSeeder::class,
             MedicationCategorySeeder::class,
             MedicationFormSeeder::class,
             MedicationRouteSeeder::class,
+            // DemoDataSeeder::class,
         ]);
     }
 }

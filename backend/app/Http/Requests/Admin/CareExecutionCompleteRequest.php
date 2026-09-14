@@ -17,8 +17,12 @@ class CareExecutionCompleteRequest extends FormRequest
         return [
             'dose' => ['nullable', 'string', 'max:255'],
             'details' => ['nullable', 'string'],
+            'patient_complaint' => ['nullable', 'string', 'max:2000'],
             'has_incident' => ['sometimes', 'boolean'],
             'incident_notes' => ['required_if:has_incident,true', 'nullable', 'string', 'max:2000'],
+            'clinical_values' => ['sometimes', 'array'],
+            'clinical_values.*.field_id' => ['required', 'integer', 'exists:clinical_form_fields,id'],
+            'clinical_values.*.value' => ['nullable'],
         ];
     }
 }

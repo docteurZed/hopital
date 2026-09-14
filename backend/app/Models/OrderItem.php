@@ -10,6 +10,7 @@ class OrderItem extends Model
 {
     protected $fillable = [
         'order_id',
+        'encounter_id',
         'prestation_unit_id',
         'prescription_item_id',
         'workflow_status',
@@ -19,6 +20,22 @@ class OrderItem extends Model
         'cancelled_at',
         'notes',
     ];
+
+    protected static function booted(): void
+    {
+        static::updating(function (self $orderItem): void {
+            if (!$orderItem->isDirty('workflow_status')) {
+                return;
+            }
+
+            $from = $orderItem->getOriginal('workflow_status');
+            $to = $orderItem->getAttribute('workflow_status');
+            $from = $from instanceof OrderItemWorkflowStatusEnum ? $from->value : (string) $from;
+            $to = $to instanceof OrderItemWorkflowStatusEnum ? $to->value : (string) $to;
+
+            app('App\\Services\\Admin\\OrderItemWorkflowService')->assertTransition($from, $to);
+        });
+    }
 
     public function casts(): array
     {
@@ -33,6 +50,11 @@ class OrderItem extends Model
     public function order()
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function encounter()
+    {
+        return $this->belongsTo(Encounter::class);
     }
 
     public function prestationUnit()
@@ -53,6 +75,11 @@ class OrderItem extends Model
     public function consultation()
     {
         return $this->hasOne(Consultation::class);
+    }
+
+    public function carePlan()
+    {
+        return $this->hasOne(CarePlan::class);
     }
 
     public function laboratoryResult()
@@ -90,3 +117,4 @@ class OrderItem extends Model
         return $this->hasMany(BillingItem::class);
     }
 }
+

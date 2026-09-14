@@ -15,11 +15,9 @@ class ConsultationDocumentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'chief_complaint' => ['nullable', 'string'],
-            'history' => ['nullable', 'string'],
-            'physical_exam' => ['nullable', 'string'],
-            'diagnostic' => ['nullable', 'string'],
-            'treatment_plan' => ['nullable', 'string'],
+            'clinical_values' => ['nullable', 'array'],
+            'clinical_values.*.field_id' => ['required', 'integer', 'exists:clinical_form_fields,id'],
+            'clinical_values.*.value' => ['nullable'],
             'constantes' => ['nullable', 'array'],
             'constantes.*.constante_id' => ['required', 'integer', 'exists:constantes,id'],
             'constantes.*.value' => ['nullable', 'string', 'max:255'],

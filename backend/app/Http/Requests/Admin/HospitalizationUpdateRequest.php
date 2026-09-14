@@ -15,6 +15,7 @@ class HospitalizationUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'hospital_bed_id' => ['nullable', 'integer', 'exists:hospital_beds,id'],
             'room' => ['nullable', 'string', 'max:100'],
             'bed' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string'],

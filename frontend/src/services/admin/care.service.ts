@@ -11,12 +11,17 @@ function unwrapItem<T>(payload: any): T {
 }
 
 export const CareService = {
+    async createPlan(visitId: number, payload: { encounter_id?: number | null; order_item_id?: number | null; prestation_unit_id: number; title: string; medication_id?: number | null; medication_source?: 'center' | 'patient' | null; medication_name?: string | null; frequency?: string | null; instructions?: string | null; occurrences: Array<{ scheduled_at: string; time_label?: string | null; dose?: string | null; instructions?: string | null }> }) {
+        const response = await api.post<any>(`/admin/visits/${visitId}/care-plans`, payload)
+        return unwrapItem(response)
+    },
+
     async start(orderItemId: number) {
         const response = (await api.post<any>(`/admin/care-executions/${orderItemId}/start`)) as any
         return unwrapItem(response)
     },
 
-    async complete(orderItemId: number, payload: { dose?: string | null; details?: string | null; has_incident?: boolean; incident_notes?: string | null }) {
+    async complete(orderItemId: number, payload: { clinical_values?: Array<{ field_id: number; value: unknown }>; has_incident?: boolean; incident_notes?: string | null }) {
         const response = (await api.post<any>(`/admin/care-executions/${orderItemId}/complete`, payload)) as any
         return unwrapItem(response)
     },
@@ -39,7 +44,7 @@ export const CareService = {
         return (response?.data ?? { all: 0, planned: 0, started: 0, completed: 0, cancelled: 0 }) as { all: number; planned: number; started: number; completed: number; cancelled: number }
     },
 
-    async save(orderItemId: number, payload: Record<string, any>) {
+    async save(orderItemId: number, payload: { status?: string; clinical_values?: Array<{ field_id: number; value: unknown }>; has_incident?: boolean; incident_notes?: string | null }) {
         const response = await api.put<any>(`/admin/care-executions/${orderItemId}`, payload)
         return unwrapItem(response)
     },

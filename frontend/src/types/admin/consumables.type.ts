@@ -6,6 +6,7 @@ export interface ConsumableRecord {
 	unit: string | null
 	is_active: boolean
 	total_quantity_on_hand: number
+	stocks?: ConsumableStockRecord[]
 	created_at?: string
 	updated_at?: string
 }
@@ -13,9 +14,21 @@ export interface ConsumableRecord {
 export interface ConsumableDto {
 	code?: string | null
 	name: string
-	category?: string | null
-	unit?: string | null
+	category?: string
+	unit?: string
 	is_active?: boolean
+	stocks?: ConsumableStockDto[]
+}
+
+export interface ConsumableStockDto {
+	unit_id?: number | null
+	batch_number?: string
+	expiry_date?: string
+	quantity_on_hand: number
+	unit_cost: number
+	unit_price: number
+	received_at?: string
+	notes?: string
 }
 
 export interface ConsumableStockRecord {

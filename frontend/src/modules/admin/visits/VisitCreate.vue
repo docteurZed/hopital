@@ -60,13 +60,7 @@ function cancelPatientForm() {
 async function selectPatient(patientId: number) {
     try {
         await fetchPatientContext(patientId)
-
-        if (patientContext.value?.active_visit) {
-            step.value = 'decision'
-        } else {
-            step.value = 'opening'
-            await submitNewVisit()
-        }
+        step.value = 'decision'
     } catch {
         toast.error('Erreur lors du chargement du contexte patient.')
     }
@@ -97,6 +91,7 @@ async function handleCreatePatient(payload: PatientDto) {
 
 // ---- Étape 2 : décision (reprendre vs nouvelle visite) ----
 const activeVisit = computed(() => patientContext.value?.active_visit ?? null)
+const openEpisodes = computed(() => patientContext.value?.open_episodes ?? [])
 
 function resumeVisit() {
     if (!activeVisit.value) return
@@ -117,8 +112,24 @@ async function closeAndOpenNewVisit() {
     }
 }
 
+async function openNewEpisode() {
+    await submitNewVisit()
+}
+
+async function openFollowUp(episodeId: number, encounterId: number) {
+    await submitNewVisit({
+        episode_of_care_id: episodeId,
+        encounter_type: 'follow_up',
+        follow_up_of_encounter_id: encounterId,
+    })
+}
+
 // ---- Ouverture de la nouvelle visite ----
-async function submitNewVisit() {
+async function submitNewVisit(context: {
+    episode_of_care_id?: number
+    encounter_type?: 'follow_up'
+    follow_up_of_encounter_id?: number
+} = {}) {
     if (!patientContext.value?.patient) {
         toast.error('Sélectionnez un patient.')
         return
@@ -128,6 +139,7 @@ async function submitNewVisit() {
     try {
         const visit = await createVisit({
             patient_id: patientContext.value.patient.id,
+            ...context,
         })
         toast.success('Visite ouverte avec succès.')
         router.push({ name: 'admin.visits.view', params: { id: visit.id } })
@@ -317,6 +329,37 @@ async function submitNewVisit() {
                             <XCircle class="w-4 h-4" />
                             {{ closingVisit ? 'Clôture...' : 'Clôturer et ouvrir une nouvelle visite' }}
                         </Button>
+                    </div>
+                </div>
+
+                <div v-else class="rounded-2xl border bg-card p-5 space-y-4">
+                    <div>
+                        <p class="text-sm font-semibold">Nouvelle prise en charge</p>
+                        <p class="text-sm text-muted-foreground mt-1">
+                            Ouvrez un nouvel épisode ou créez un contrôle dans un épisode encore actif.
+                        </p>
+                    </div>
+
+                    <Button class="gap-2 w-full" @click="openNewEpisode">
+                        <Stethoscope class="w-4 h-4" /> Nouvelle prise en charge
+                    </Button>
+
+                    <div v-if="openEpisodes.length" class="border-t pt-4 space-y-3">
+                        <p class="text-sm font-medium">Contrôle d'un épisode ouvert</p>
+                        <div v-for="episode in openEpisodes" :key="episode.id" class="border rounded-xl p-3 space-y-2">
+                            <p class="text-sm font-medium">{{ episode.reason || 'Épisode de soins en cours' }}</p>
+                            <Button
+                                v-for="encounter in episode.encounters"
+                                :key="encounter.id"
+                                variant="outline"
+                                size="sm"
+                                class="w-full justify-start gap-2"
+                                @click="openFollowUp(episode.id, encounter.id)"
+                            >
+                                <CalendarClock class="w-3.5 h-3.5" />
+                                Contrôle de l'interaction du {{ formatDate(encounter.created_at) }}
+                            </Button>
+                        </div>
                     </div>
                 </div>
             </template>

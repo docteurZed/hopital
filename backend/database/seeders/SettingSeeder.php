@@ -69,6 +69,38 @@ class SettingSeeder extends Seeder
                 'label' => 'NIF',
                 'description' => 'Numéro d\'identification fiscale.',
             ],
+            [
+                'group' => 'clinique',
+                'key' => 'require_consultation_diagnosis',
+                'value' => '1',
+                'type' => 'boolean',
+                'label' => 'Diagnostic obligatoire à la clôture',
+                'description' => 'Indique la règle clinique attendue lors de la finalisation d\'une consultation.',
+            ],
+            [
+                'group' => 'stock',
+                'key' => 'low_stock_threshold',
+                'value' => '10',
+                'type' => 'integer',
+                'label' => 'Seuil de stock faible',
+                'description' => 'Quantité à partir de laquelle un lot doit être surveillé.',
+            ],
+            [
+                'group' => 'agenda',
+                'key' => 'default_appointment_duration_minutes',
+                'value' => '30',
+                'type' => 'integer',
+                'label' => 'Durée par défaut d\'un rendez-vous',
+                'description' => 'Durée proposée pour les nouveaux rendez-vous.',
+            ],
+            [
+                'group' => 'finance',
+                'key' => 'require_cash_session_for_cash_payment',
+                'value' => '1',
+                'type' => 'boolean',
+                'label' => 'Caisse obligatoire pour les espèces',
+                'description' => 'Règle de contrôle appliquée aux encaissements en espèces.',
+            ],
         ];
 
         foreach ($settings as $setting) {

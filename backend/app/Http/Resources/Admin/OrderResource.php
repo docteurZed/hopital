@@ -15,6 +15,7 @@ class OrderResource extends JsonResource
         return [
             'id' => $this->id,
             'visit_id' => $this->visit_id,
+            'encounter_id' => $this->encounter_id,
             'unit_id' => $this->unit_id,
             'reference' => $this->reference,
             'priority' => $this->priority?->value ?? $this->priority,

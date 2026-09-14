@@ -151,4 +151,24 @@ class Patient extends Model
     {
         return $this->hasManyThrough(Hospitalization::class, Visit::class);
     }
+
+    public function episodes()
+    {
+        return $this->hasMany(EpisodeOfCare::class);
+    }
+
+    public function encounters()
+    {
+        return $this->hasMany(Encounter::class);
+    }
+
+    public function appointments()
+    {
+        return $this->hasMany(Appointment::class);
+    }
+
+    public function medicalDocuments()
+    {
+        return $this->hasMany(MedicalDocument::class);
+    }
 }

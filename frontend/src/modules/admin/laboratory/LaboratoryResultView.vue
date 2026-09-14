@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components'
 import { AdminWrapper } from '../components'
@@ -17,6 +17,7 @@ const entry = ref<any>(null)
 const result = computed(() => entry.value?.laboratory_result)
 const patient = computed(() => entry.value?.order?.visit?.patient)
 const rows = computed(() => result.value?.items ?? [])
+const hasAnyReference = computed(() => rows.value.some((item: any) => hasReference(item)))
 const abnormalCount = computed(() => rows.value.filter((item: any) => item.is_abnormal).length)
 const examinationName = computed(() => entry.value?.prestation_unit?.prestation?.name ?? 'Analyse')
 const interpretedBy = computed(() => result.value?.validator?.full_name ?? result.value?.validated_by ?? '—')
@@ -33,16 +34,26 @@ function fallbackParameter(item: any) {
     return parameterByLabel.value.get(item.analyte_name) as any
 }
 
+function referenceValue(value: unknown): string | number | null {
+    if (value === null || value === undefined) return null
+    if (typeof value === 'string') {
+        const normalized = value.trim()
+        if (!normalized || ['—', '-', '–', 'N/A'].includes(normalized)) return null
+        return normalized
+    }
+    return typeof value === 'number' ? value : null
+}
+
 function referenceMin(item: any) {
-    return item.reference_min ?? fallbackParameter(item)?.reference_min ?? null
+    return referenceValue(item.reference_min) ?? referenceValue(fallbackParameter(item)?.reference_min)
 }
 
 function referenceMax(item: any) {
-    return item.reference_max ?? fallbackParameter(item)?.reference_max ?? null
+    return referenceValue(item.reference_max) ?? referenceValue(fallbackParameter(item)?.reference_max)
 }
 
 function referenceText(item: any) {
-    return item.reference_text ?? fallbackParameter(item)?.reference_text ?? null
+    return referenceValue(item.reference_text) ?? referenceValue(fallbackParameter(item)?.reference_text)
 }
 
 function referenceSummary(item: any) {
@@ -62,6 +73,10 @@ function referenceKind(item: any) {
     if (min !== null) return 'Minimum'
     if (max !== null) return 'Maximum'
     return 'Non configurée'
+}
+
+function hasReference(item: any) {
+    return Boolean(referenceText(item) || referenceMin(item) !== null || referenceMax(item) !== null || referenceValue(item.normal_range))
 }
 
 function print() {
@@ -88,6 +103,7 @@ async function load() {
 }
 
 onMounted(load)
+watch(() => route.params.orderItemId, load)
 </script>
 
 <template>
@@ -111,6 +127,9 @@ onMounted(load)
                                 <code class="text-xs bg-background px-2 py-0.5 rounded">Admission #{{ entry?.order?.visit?.id }}</code>
                                 <Badge variant="outline">{{ examinationName }}</Badge>
                             </div>
+                            <p v-if="result?.validated_at" class="mt-2 text-xs text-muted-foreground">
+                                Interprété par {{ interpretedBy }} le {{ interpretedAt }}
+                            </p>
                         </div>
                     </div>
                     <Badge :variant="result?.validated_at ? 'default' : 'outline'">{{ result?.validated_at ? 'Interprété' : 'À interpréter' }}</Badge>
@@ -125,47 +144,42 @@ onMounted(load)
                 <Table>
                     <TableHeader>
                         <TableRow class="bg-muted/20">
-                            <TableHead>Paramètre</TableHead>
-                            <TableHead>Valeur</TableHead>
-                            <TableHead>Référence</TableHead>
-                            <TableHead>Observation</TableHead>
+                            <TableHead><h3 class="text-lg font-bold">Paramètre</h3></TableHead>
+                            <TableHead><h3 class="text-lg font-bold">Valeur</h3></TableHead>
+                            <TableHead v-if="hasAnyReference">Référence</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         <TableRow v-for="item in rows" :key="item.id">
-                            <TableCell><p class="font-medium">{{ item.analyte_name }}</p></TableCell>
-                            <TableCell>
+                            <TableCell class="py-4"><p class="font-medium">{{ item.analyte_name }}</p></TableCell>
+                            <TableCell class="py-4">
                                 <span class="inline-flex items-center gap-1 font-semibold" :class="item.is_abnormal ? 'text-destructive' : ''">
                                     <AlertTriangle v-if="item.is_abnormal" class="w-3.5 h-3.5" />
                                     {{ item.value ?? '—' }} {{ item.unit ?? '' }}
                                 </span>
                             </TableCell>
-                            <TableCell>
+                            <TableCell v-if="hasAnyReference" class="py-4">
                                 <div class="rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-                                    <p class="font-medium text-foreground">{{ referenceSummary(item) }}</p>
-                                    <div class="mt-1 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                                        <span>Min : {{ formatBound(referenceMin(item)) }}</span>
-                                        <span>Max : {{ formatBound(referenceMax(item)) }}</span>
-                                    </div>
-                                    <p class="mt-1 text-xs text-muted-foreground">{{ referenceKind(item) }}</p>
+                                    <template v-if="hasReference(item)">
+                                        <p class="font-medium text-foreground">{{ referenceSummary(item) }}</p>
+                                        <div class="mt-1 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                                            <span>Min : {{ formatBound(referenceMin(item)) }}</span>
+                                            <span>Max : {{ formatBound(referenceMax(item)) }}</span>
+                                        </div>
+                                        <p class="mt-1 text-xs text-muted-foreground">{{ referenceKind(item) }}</p>
+                                    </template>
                                 </div>
                             </TableCell>
-                            <TableCell class="text-sm text-muted-foreground">{{ item.comment || '—' }}</TableCell>
                         </TableRow>
-                        <TableRow v-if="!rows.length"><TableCell colspan="4" class="py-8 text-center text-muted-foreground">Aucun paramètre renseigné.</TableCell></TableRow>
+                        <TableRow v-if="!rows.length"><TableCell colspan="3" class="py-8 text-center text-muted-foreground">Aucun paramètre renseigné.</TableCell></TableRow>
                     </TableBody>
                 </Table>
-            </section>
-
-            <section class="rounded-2xl border bg-card p-5 sm:p-6">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b pb-4 mb-4">
+                <div v-if="result?.conclusion" class="border-t p-5 sm:p-6">
                     <div>
-                        <h2 class="text-base font-semibold">Interprétation</h2>
-                        <p class="text-sm text-muted-foreground">Conclusion biologique enregistrée pour ce résultat.</p>
+                        <h2 class="text-base font-semibold">Conclusion</h2>
                     </div>
-                    <Badge :variant="result?.validated_at ? 'default' : 'outline'">{{ result?.validated_at ? `${interpretedAt} · ${interpretedBy}` : 'Non interprété' }}</Badge>
+                    <p class="mt-3 whitespace-pre-wrap text-sm leading-6">{{ result.conclusion }}</p>
                 </div>
-                <p class="whitespace-pre-wrap text-sm leading-6">{{ result?.conclusion || 'Aucune interprétation renseignée.' }}</p>
             </section>
         </div>
     </AdminWrapper>

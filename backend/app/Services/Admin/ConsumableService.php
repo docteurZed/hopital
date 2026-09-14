@@ -3,11 +3,11 @@
 namespace App\Services\Admin;
 
 use App\Models\Consumable;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class ConsumableService
 {
-    public function paginate(array $filters = []): LengthAwarePaginator
+    public function paginate(array $filters = []): array
     {
         $query = Consumable::query()->withSum('stocks as total_quantity_on_hand', 'quantity_on_hand')->latest();
 
@@ -26,30 +26,86 @@ class ConsumableService
 
         $perPage = (int) ($filters['per_page'] ?? 15);
 
-        return $query->paginate($perPage, ['*'], 'page', (int) ($filters['page'] ?? 1));
+        $paginator = $query->paginate($perPage, ['*'], 'page', (int) ($filters['page'] ?? 1));
+
+        $stats = [
+            'total' => Consumable::count(),
+            'active' => Consumable::where('is_active', true)->count(),
+            'inactive' => Consumable::where('is_active', false)->count(),
+        ];
+
+        return [
+            'paginator' => $paginator,
+            'stats' => $stats,
+        ];
+    }
+
+    public function find(int $id): Consumable
+    {
+        return Consumable::with('stocks')->findOrFail($id);
     }
 
     public function create(array $data): Consumable
     {
-        return Consumable::query()->create([
-            'code' => $data['code'] ?? null,
-            'name' => $data['name'],
-            'category' => $data['category'] ?? null,
-            'unit' => $data['unit'] ?? null,
-            'is_active' => $data['is_active'] ?? true,
-        ]);
+        return DB::transaction(function () use ($data) {
+            $stocks = $data['stocks'] ?? [];
+            unset($data['stocks']);
+
+            $consumable = Consumable::query()->create([
+                'code' => $data['code'] ?? null,
+                'name' => $data['name'],
+                'category' => $data['category'] ?? null,
+                'unit' => $data['unit'] ?? null,
+                'is_active' => $data['is_active'] ?? true,
+            ]);
+
+            foreach ($stocks as $stock) {
+                $consumable->stocks()->create([
+                    'unit_id' => $stock['unit_id'] ?? null,
+                    'batch_number' => $stock['batch_number'] ?? null,
+                    'expiry_date' => $stock['expiry_date'] ?? null,
+                    'quantity_on_hand' => $stock['quantity_on_hand'] ?? 0,
+                    'unit_cost' => $stock['unit_cost'] ?? 0,
+                    'unit_price' => $stock['unit_price'] ?? 0,
+                    'received_at' => $stock['received_at'] ?? now(),
+                    'notes' => $stock['notes'] ?? null,
+                ]);
+            }
+
+            return $consumable->fresh()->load('stocks');
+        });
     }
 
     public function update(Consumable $consumable, array $data): Consumable
     {
-        $consumable->update([
-            'name' => $data['name'] ?? $consumable->name,
-            'category' => $data['category'] ?? $consumable->category,
-            'unit' => $data['unit'] ?? $consumable->unit,
-            'is_active' => array_key_exists('is_active', $data) ? (bool) $data['is_active'] : $consumable->is_active,
-        ]);
+        return DB::transaction(function () use ($consumable, $data) {
+            $stocks = $data['stocks'] ?? [];
+            unset($data['stocks']);
 
-        return $consumable->fresh();
+            $consumable->update([
+                'name' => $data['name'] ?? $consumable->name,
+                'category' => $data['category'] ?? $consumable->category,
+                'unit' => $data['unit'] ?? $consumable->unit,
+                'is_active' => array_key_exists('is_active', $data) ? (bool) $data['is_active'] : $consumable->is_active,
+            ]);
+
+            // Supprimer les stocks existants et les recréer
+            $consumable->stocks()->delete();
+            foreach ($stocks as $stock) {
+                $consumable->stocks()->create([
+                    'unit_id' => $stock['unit_id'] ?? null,
+                    'batch_number' => $stock['batch_number'] ?? null,
+                    'expiry_date' => $stock['expiry_date'] ?? null,
+                    'quantity_on_hand' => $stock['quantity_on_hand'] ?? 0,
+                    'unit_cost' => $stock['unit_cost'] ?? 0,
+                    'unit_price' => $stock['unit_price'] ?? 0,
+                    'received_at' => $stock['received_at'] ?? now(),
+                    'notes' => $stock['notes'] ?? null,
+                ]);
+            }
+
+            return $consumable->fresh()->load('stocks');
+        });
     }
 
     public function delete(Consumable $consumable): void

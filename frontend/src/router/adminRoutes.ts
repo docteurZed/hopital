@@ -28,11 +28,14 @@ import {
     ExecutionQueue,
     Consultations,
     ConsultationExecute,
+    ClinicalFormTemplates,
     Dispensations,
     ImagingReportView,
     ImagingReports,
     ImagingExecute,
     HospitalizationExecute,
+    HospitalBedAvailability,
+    HospitalBedManagement,
     ExamParameters,
     LaboratoryResults,
     LaboratoryExecute,
@@ -41,6 +44,8 @@ import {
     LaboratorySpecimens,
     Stocks,
     Consumables,
+    ConsumableCreate,
+    ConsumableEdit,
     ConsumableStocks,
     VisitView,
     Visits,
@@ -55,6 +60,7 @@ import {
     MedicationEdit,
     MedicationView,
     VisitCreate,
+    Accounting,
 } from '@/modules/admin'
 import { PermissionEnum } from '@/types'
 
@@ -293,6 +299,12 @@ export default [
                 meta: { title: 'Détails passage', permission: PermissionEnum.VIEW_VISITS },
             },
             {
+                path: 'accounting',
+                name: admin('accounting'),
+                component: Accounting,
+                meta: { title: 'Comptabilité centrale', permission: PermissionEnum.VIEW_ACCOUNTING },
+            },
+            {
                 path: 'consultations',
                 name: admin('consultations'),
                 component: Consultations,
@@ -303,6 +315,13 @@ export default [
                 name: admin('consultations.execute'),
                 component: ConsultationExecute,
                 meta: { title: 'Exécuter une consultation', permission: PermissionEnum.CREATE_CONSULTATIONS },
+            },
+            {
+                path: 'consultations/templates',
+                name: admin('consultations.templates'),
+                component: ClinicalFormTemplates,
+                props: { fixedModule: 'consultation' },
+                meta: { title: 'Modèles de consultation', permission: PermissionEnum.UPDATE_CONSULTATIONS },
             },
             {
                 path: 'clinical/consultations/queue',
@@ -352,10 +371,18 @@ export default [
                 meta: { title: 'Laboratoire - Prélèvements', permission: PermissionEnum.VIEW_LABORATORY },
             },
             {
-                path: 'exam-parameters',
-                name: admin('exam-parameters'),
+                path: 'laboratory/exam-parameters',
+                name: admin('laboratory.exam-parameters'),
                 component: ExamParameters,
+                props: { module: 'laboratory' },
                 meta: { title: 'Modèles d’examens', permission: PermissionEnum.VIEW_PRESTATIONS },
+            },
+            {
+                path: 'imaging/exam-parameters',
+                name: admin('imaging.exam-parameters'),
+                component: ExamParameters,
+                props: { module: 'imaging' },
+                meta: { title: 'Paramètres d’imagerie', permission: PermissionEnum.VIEW_PRESTATIONS },
             },
             {
                 path: 'laboratory/results',
@@ -413,6 +440,13 @@ export default [
                 meta: { title: 'Soins', permission: PermissionEnum.VIEW_CARE },
             },
             {
+                path: 'care/templates',
+                name: admin('care.templates'),
+                component: ClinicalFormTemplates,
+                props: { fixedModule: 'care' },
+                meta: { title: 'Modèles de soins', permission: PermissionEnum.UPDATE_SETTINGS },
+            },
+            {
                 path: 'care/:orderItemId/execute',
                 name: admin('care.execute'),
                 component: CareExecute,
@@ -423,6 +457,18 @@ export default [
                 name: admin('hospitalizations.execute'),
                 component: HospitalizationExecute,
                 meta: { title: 'Gérer une hospitalisation', permission: PermissionEnum.MANAGE_HOSPITALIZATIONS },
+            },
+            {
+                path: 'hospitalizations/beds',
+                name: admin('hospitalizations.beds'),
+                component: HospitalBedAvailability,
+                meta: { title: 'Disponibilité des lits', permission: PermissionEnum.MANAGE_HOSPITALIZATIONS },
+            },
+            {
+                path: 'hospitalizations/configuration',
+                name: admin('hospitalizations.configuration'),
+                component: HospitalBedManagement,
+                meta: { title: 'Chambres et lits', permission: PermissionEnum.MANAGE_HOSPITALIZATIONS },
             },
             {
                 path: 'pharmacy/dispensations',
@@ -438,9 +484,21 @@ export default [
             },
             {
                 path: 'pharmacy/consumables',
-                name: admin('pharmacy.consumables'),
+                name: admin('consumables'),
                 component: Consumables,
                 meta: { title: 'Pharmacie - Consommables', permission: PermissionEnum.VIEW_CONSUMABLES },
+            },
+            {
+                path: 'pharmacy/consumables/create',
+                name: admin('consumables.create'),
+                component: ConsumableCreate,
+                meta: { title: 'Ajouter un consommable', permission: PermissionEnum.CREATE_CONSUMABLES },
+            },
+            {
+                path: 'pharmacy/consumables/:id/edit',
+                name: admin('consumables.edit'),
+                component: ConsumableEdit,
+                meta: { title: 'Modifier un consommable', permission: PermissionEnum.UPDATE_CONSUMABLES },
             },
             {
                 path: 'pharmacy/consumables/stocks',

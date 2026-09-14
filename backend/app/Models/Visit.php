@@ -10,20 +10,26 @@ class Visit extends Model
 {
     protected $fillable = [
         'patient_id',
+        'encounter_id',
         'reference',
         'status',
         'arrival_at',
         'closed_at',
+        'clinical_closed_at',
+        'administrative_closed_at',
+        'financial_closed_at',
         'created_by',
         'notes',
     ];
-
     public function casts(): array
     {
         return [
             'status' => VisitStatusEnum::class,
             'arrival_at' => 'datetime',
             'closed_at' => 'datetime',
+            'clinical_closed_at' => 'datetime',
+            'administrative_closed_at' => 'datetime',
+            'financial_closed_at' => 'datetime',
         ];
     }
 
@@ -66,6 +72,11 @@ class Visit extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function encounter()
+    {
+        return $this->belongsTo(Encounter::class);
+    }
+
     public function orders()
     {
         return $this->hasMany(Order::class);
@@ -96,3 +107,4 @@ class Visit extends Model
         return $this->hasMany(Hospitalization::class);
     }
 }
+

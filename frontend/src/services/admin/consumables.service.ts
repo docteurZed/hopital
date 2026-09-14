@@ -1,6 +1,12 @@
 import { api } from '@/services'
 import type { ConsumableDto, ConsumableIssuanceRecord, ConsumableRecord, ConsumableStockRecord, PaginationMeta } from '@/types'
 
+interface ConsumableListStats {
+    total: number
+    active: number
+    inactive: number
+}
+
 function unwrapCollection<T>(payload: any): T[] {
     return Array.isArray(payload?.data) ? payload.data as T[] : []
 }
@@ -16,7 +22,16 @@ function defaultMeta(): PaginationMeta {
 export const ConsumablesService = {
     async getAll(params: Record<string, any> = {}, signal?: AbortSignal) {
         const response = (await api.get<any>('/admin/consumables', { params, signal })) as any
-        return { data: unwrapCollection<ConsumableRecord>(response), meta: response?.meta ?? defaultMeta() }
+        return {
+            data: unwrapCollection<ConsumableRecord>(response),
+            meta: response?.meta ?? defaultMeta(),
+            extra: { stats: (response?.stats ?? null) as ConsumableListStats | null },
+        }
+    },
+
+    async getById(id: number) {
+        const response = await api.get<any>(`/admin/consumables/${id}`)
+        return unwrapItem<ConsumableRecord>(response)
     },
 
     async create(payload: ConsumableDto) {

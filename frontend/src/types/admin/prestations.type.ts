@@ -20,6 +20,7 @@ export interface Prestations {
     units?: Array<{ id: number; code: string; name: string; type: UnitType | null }>
     is_active: boolean
     has_price: boolean
+    care_profile?: CareProfile | null
     created_at?: string
     updated_at?: string
 }
@@ -31,6 +32,15 @@ export interface PrestationDto {
     description: string | ''
     is_active: boolean
     unit_ids: number[]
+    care_profile?: CareProfile | null
+}
+
+export interface CareProfile {
+    category?: string
+    default_duration_days?: number
+    default_frequency?: string
+    default_schedule_times?: string[]
+    default_instructions?: string
 }
 
 export interface PrestationListQuery {

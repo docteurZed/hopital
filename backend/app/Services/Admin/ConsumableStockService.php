@@ -12,11 +12,12 @@ use Illuminate\Validation\ValidationException;
 
 class ConsumableStockService
 {
-    public function paginate(array $filters = []): LengthAwarePaginator
+    public function paginate(array $filters = [], ?User $user = null): LengthAwarePaginator
     {
         $query = ConsumableStock::query()
             ->with(['consumable', 'unit'])
             ->orderBy('expiry_date');
+        if ($user && !$user->hasAnyRole(['super_administrateur', 'administrateur'])) $query->whereIn('unit_id', $user->units()->pluck('units.id'));
 
         if (!empty($filters['consumable_id'])) {
             $query->where('consumable_id', (int) $filters['consumable_id']);
@@ -35,9 +36,9 @@ class ConsumableStockService
         return $query->paginate($perPage, ['*'], 'page', (int) ($filters['page'] ?? 1));
     }
 
-    public function create(array $data): ConsumableStock
+    public function create(array $data, ?User $user = null): ConsumableStock
     {
-        return ConsumableStock::query()->create([
+        $stock = ConsumableStock::query()->create([
             'consumable_id' => (int) $data['consumable_id'],
             'unit_id' => $data['unit_id'] ?? null,
             'batch_number' => $data['batch_number'] ?? null,
@@ -47,11 +48,15 @@ class ConsumableStockService
             'unit_price' => (float) ($data['unit_price'] ?? 0),
             'received_at' => $data['received_at'] ?? now(),
             'notes' => $data['notes'] ?? null,
-        ])->fresh(['consumable', 'unit']);
+        ]);
+        app(StockMovementService::class)->recordConsumable($stock, 'receipt', 0, (float) $stock->quantity_on_hand, $user, $stock, 'Entrée de stock');
+
+        return $stock->fresh(['consumable', 'unit']);
     }
 
-    public function update(ConsumableStock $stock, array $data): ConsumableStock
+    public function update(ConsumableStock $stock, array $data, ?User $user = null): ConsumableStock
     {
+        $before = (float) $stock->quantity_on_hand;
         $stock->update([
             'batch_number' => $data['batch_number'] ?? $stock->batch_number,
             'expiry_date' => $data['expiry_date'] ?? $stock->expiry_date,
@@ -60,6 +65,10 @@ class ConsumableStockService
             'unit_price' => array_key_exists('unit_price', $data) ? (float) $data['unit_price'] : $stock->unit_price,
             'notes' => $data['notes'] ?? $stock->notes,
         ]);
+        $after = (float) $stock->fresh()->quantity_on_hand;
+        if ($before !== $after) {
+            app(StockMovementService::class)->recordConsumable($stock, 'adjustment', $before, $after, $user, $stock, 'Correction manuelle de stock');
+        }
 
         return $stock->fresh(['consumable', 'unit']);
     }
@@ -92,6 +101,7 @@ class ConsumableStockService
                     ]);
                 }
 
+                $before = (float) $stock->quantity_on_hand;
                 $stock->decrement('quantity_on_hand', $quantity);
 
                 $issuance->items()->create([
@@ -99,6 +109,7 @@ class ConsumableStockService
                     'quantity' => $quantity,
                     'unit_price' => (float) $stock->unit_price,
                 ]);
+                app(StockMovementService::class)->recordConsumable($stock, 'issuance', $before, $before - $quantity, $user, $issuance, 'Délivrance au patient');
 
                 $billingService->chargeProduct($visit, $user, [
                     'consumable_id' => $stock->consumable_id,
@@ -112,11 +123,12 @@ class ConsumableStockService
         });
     }
 
-    public function issuances(array $filters = []): LengthAwarePaginator
+    public function issuances(array $filters = [], ?User $user = null): LengthAwarePaginator
     {
         $query = ConsumableIssuance::query()
             ->with(['visit.patient', 'issuer', 'items.stock.consumable'])
             ->latest('issued_at');
+        if ($user && !$user->hasAnyRole(['super_administrateur', 'administrateur'])) $query->whereHas('visit.orders', fn ($query) => $query->whereIn('unit_id', $user->units()->pluck('units.id')));
 
         if (!empty($filters['visit_id'])) {
             $query->where('visit_id', (int) $filters['visit_id']);

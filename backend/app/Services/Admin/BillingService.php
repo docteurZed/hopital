@@ -21,13 +21,15 @@ use Illuminate\Validation\ValidationException;
 class BillingService
 {
     private readonly ?PricingService $pricingService;
+    private readonly AuditLogService $auditLog;
 
-    public function __construct(?PricingService $pricingService = null)
+    public function __construct(?PricingService $pricingService = null, ?AuditLogService $auditLog = null)
     {
         $this->pricingService = $pricingService ?? new PricingService();
+        $this->auditLog = $auditLog ?? new AuditLogService();
     }
 
-    public function paginate(array $filters = []): LengthAwarePaginator
+    public function paginate(array $filters = [], ?User $user = null): LengthAwarePaginator
     {
         $query = $this->filteredBillingsQuery($filters)
             ->with([
@@ -42,6 +44,10 @@ class BillingService
             ])
             ->latest();
 
+        if ($user && !$this->isAdministrator($user)) {
+            $query->where('created_by', $user->id);
+        }
+
         if (!empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
@@ -51,9 +57,14 @@ class BillingService
         return $query->paginate($perPage, ['*'], 'page', (int) ($filters['page'] ?? 1));
     }
 
-    public function stats(array $filters = []): array
+    public function stats(array $filters = [], ?User $user = null): array
     {
-        $counts = $this->filteredBillingsQuery($filters)
+        $query = $this->filteredBillingsQuery($filters);
+        if ($user && !$this->isAdministrator($user)) {
+            $query->where('created_by', $user->id);
+        }
+
+        $counts = $query
             ->toBase()
             ->selectRaw('status, count(*) as aggregate')
             ->groupBy('status')
@@ -103,6 +114,11 @@ class BillingService
                 'creator',
             ])
             ->findOrFail($billingId);
+    }
+
+    public function canAccess(Billing $billing, User $user): bool
+    {
+        return $this->isAdministrator($user) || (int) $billing->created_by === (int) $user->id;
     }
 
     public function generateFromVisit(Visit $visit, User $user, array $data = []): Billing
@@ -219,6 +235,11 @@ class BillingService
 
             $this->refreshBillingAmounts($billing);
 
+            $this->auditLog->record($user, 'billing.generated', $billing, [
+                'patient_id' => $visit->patient_id,
+                'visit_id' => $visit->id,
+            ], [], $billing->only(['status', 'total_amount', 'patient_amount', 'insurance_amount', 'balance_due']));
+
             return $this->find($billing->id);
         });
     }
@@ -288,6 +309,8 @@ class BillingService
 
         return DB::transaction(function () use ($billing, $user, $reason) {
             $billing->load('items.orderItem');
+            $oldValues = $billing->only(['status', 'cancelled_at', 'cancelled_by', 'cancellation_reason']);
+            if ($billing->issued_at !== null) app(InsuranceCoverageService::class)->releaseForBilling($billing);
             $billing->update([
                 'status' => BillingDocumentStatusEnum::CANCELLED->value,
                 'cancelled_at' => now(),
@@ -299,13 +322,22 @@ class BillingService
                 $item->orderItem?->update(['billing_status' => null]);
             }
 
+            if ($billing->issued_at !== null) {
+                app(AccountingService::class)->reverseBilling($billing, $user);
+            }
+
+            $this->auditLog->record($user, 'billing.cancelled', $billing, [
+                'visit_id' => $billing->visit_id,
+                'patient_id' => $billing->visit?->patient_id,
+            ], $oldValues, $billing->only(['status', 'cancelled_at', 'cancelled_by', 'cancellation_reason']));
+
             return $this->find($billing->id);
         });
     }
 
-    public function issue(Billing $billing): Billing
+    public function issue(Billing $billing, ?User $user = null): Billing
     {
-        return DB::transaction(function () use ($billing) {
+        return DB::transaction(function () use ($billing, $user) {
             $billing->refresh();
 
             if ((float) $billing->total_amount <= 0) {
@@ -314,10 +346,23 @@ class BillingService
                 ]);
             }
 
+            $coverageReservation = ($billing->status?->value ?? $billing->status) === BillingDocumentStatusEnum::DRAFT->value
+                ? app(InsuranceCoverageService::class)->reserveForBilling($billing)
+                : [];
+
             $billing->update([
                 'status' => BillingDocumentStatusEnum::ISSUED->value,
                 'issued_at' => $billing->issued_at ?? now(),
+                ...$coverageReservation,
             ]);
+
+            if ($user) {
+                app(AccountingService::class)->postBilling($billing, $user);
+                $this->auditLog->record($user, 'billing.issued', $billing, [
+                    'visit_id' => $billing->visit_id,
+                    'patient_id' => $billing->visit?->patient_id,
+                ], [], $billing->only(['status', 'issued_at', 'total_amount']));
+            }
 
             return $this->find($billing->id);
         });
@@ -328,11 +373,15 @@ class BillingService
         return app(PaymentService::class)->recordPayment($this, $billing, $user, $data);
     }
 
-    public function paymentHistory(array $filters = []): LengthAwarePaginator
+    public function paymentHistory(array $filters = [], ?User $user = null): LengthAwarePaginator
     {
         $query = Payment::query()
             ->with(['billing.visit.patient', 'visit.patient', 'allocations.billingItem.orderItem', 'insurance', 'recorder'])
             ->latest('paid_at');
+
+        if ($user && !$this->isAdministrator($user)) {
+            $query->whereHas('billing', fn ($billingQuery) => $billingQuery->where('created_by', $user->id));
+        }
 
         if (!empty($filters['visit_id'])) {
             $query->where('visit_id', (int) $filters['visit_id']);
@@ -357,6 +406,11 @@ class BillingService
         $perPage = (int) ($filters['per_page'] ?? 15);
 
         return $query->paginate($perPage, ['*'], 'page', (int) ($filters['page'] ?? 1));
+    }
+    
+    private function isAdministrator(User $user): bool
+    {
+        return $user->hasAnyRole(['super_administrateur', 'administrateur']);
     }
 
     private function resolveSelectedInsurance(Visit $visit, ?int $requestedInsuranceId): ?int

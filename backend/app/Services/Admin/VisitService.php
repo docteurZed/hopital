@@ -2,92 +2,21 @@
 
 namespace App\Services\Admin;
 
-use App\Enums\OrderItemWorkflowStatusEnum;
-use App\Enums\OrderPriorityEnum;
-use App\Enums\OrderStatusEnum;
-use App\Events\OrderItemReadyForExecution;
 use App\Enums\VisitStatusEnum;
-use App\Models\Order;
-use App\Models\Patient;
 use App\Models\User;
 use App\Models\Visit;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class VisitService
 {
     public function create(array $data, User $user): Visit
     {
-        return DB::transaction(function () use ($data, $user) {
-            $initialOrders = Arr::pull($data, 'initial_orders', []);
-
-            $visit = Visit::query()->create([
-                'patient_id' => (int) $data['patient_id'],
-                'status' => VisitStatusEnum::WAITING->value,
-                'arrival_at' => $data['arrival_at'] ?? now(),
-                'created_by' => $user->id,
-                'notes' => $data['notes'] ?? null,
-            ]);
-
-            foreach ($initialOrders as $orderData) {
-                $order = Order::query()->create([
-                    'visit_id' => $visit->id,
-                    'unit_id' => $orderData['destination_unit_id'] ?? $orderData['unit_id'] ?? null,
-                    'priority' => $orderData['priority'] ?? OrderPriorityEnum::ROUTINE->value,
-                    'status' => OrderStatusEnum::REQUESTED->value,
-                    'notes' => $orderData['notes'] ?? null,
-                ]);
-
-                foreach (($orderData['items'] ?? []) as $itemData) {
-                    $item = $order->items()->create([
-                        'prestation_unit_id' => (int) $itemData['prestation_unit_id'],
-                        'workflow_status' => OrderItemWorkflowStatusEnum::READY->value,
-                        'notes' => $itemData['notes'] ?? null,
-                    ]);
-                    OrderItemReadyForExecution::dispatch($item);
-                }
-            }
-
-            return $visit->fresh(['patient', 'creator', 'orders.items.prestationUnit.prestation', 'orders.items.prestationUnit.unit', 'orders.items.prescriptionItem.medication.brand', 'orders.items.prescriptionItem.medication.dci']);
-        });
+        return app(AdmissionService::class)->openVisit($data, $user);
     }
 
     public function patientContext(int $patientId): array
     {
-        $patient = Patient::query()
-            ->with(['insurances'])
-            ->findOrFail($patientId);
-
-        $latestVisit = Visit::query()
-            ->where('patient_id', $patient->id)
-            ->latest()
-            ->first();
-
-        $activeVisit = null;
-
-        if ($latestVisit && in_array(
-            $latestVisit->status,
-            [
-                VisitStatusEnum::WAITING,
-                VisitStatusEnum::IN_PROGRESS,
-            ],
-            true
-        )) {
-            $activeVisit = $latestVisit->load([
-                'patient',
-                'creator',
-                'orders.items.prestationUnit.prestation',
-                'orders.items.prestationUnit.unit',
-                'orders.items.prescriptionItem.medication.brand',
-                'orders.items.prescriptionItem.medication.dci',
-            ]);
-        }
-
-        return [
-            'patient' => $patient,
-            'active_visit' => $activeVisit,
-        ];
+        return app(AdmissionService::class)->context($patientId);
     }
 
     public function paginate(array $filters, User $user): array
@@ -122,24 +51,21 @@ class VisitService
         }
 
         if (!empty($filters['unit_id'])) {
-            $query->whereHas('orders', fn ($orderQuery) => $orderQuery->where('destination_unit_id', (int) $filters['unit_id']));
+            $query->whereHas('orders', fn ($orderQuery) => $orderQuery->where('unit_id', (int) $filters['unit_id']));
         }
 
-        if (!empty($filters['order_type'])) {
-            $query->whereHas('orders', fn ($orderQuery) => $orderQuery->where('type', $filters['order_type']));
-        }
-
-        if (!$user->can('voir les passages')) {
-            $query->where('created_by', $user->id);
+        if (!$user->hasAnyRole(['super_administrateur', 'administrateur'])) {
+            $unitIds = $user->units()->pluck('units.id');
+            $query->whereHas('orders', fn ($orderQuery) => $orderQuery->whereIn('unit_id', $unitIds));
         }
 
         $perPage = (int) ($filters['per_page'] ?? 15);
         $paginator = $query->paginate($perPage, ['*'], 'page', (int) ($filters['page'] ?? 1));
 
         $stats = [
-            'total' => Visit::count(),
-            'today_visits' => Visit::whereDate('created_at', now()->toDateString())->count(),
-            'today_waiting_visits' => Visit::whereDate('created_at', now()->toDateString())->where('status', VisitStatusEnum::WAITING->value)->count(),
+            'total' => (clone $query)->count(),
+            'today_visits' => (clone $query)->whereDate('created_at', now()->toDateString())->count(),
+            'today_waiting_visits' => (clone $query)->whereDate('created_at', now()->toDateString())->where('status', VisitStatusEnum::WAITING->value)->count(),
         ];
 
         return [
@@ -154,14 +80,79 @@ class VisitService
             'status' => $data['status'] ?? $visit->status,
             'arrival_at' => $data['arrival_at'] ?? $visit->arrival_at,
             'closed_at' => $data['closed_at'] ?? $visit->closed_at,
+            'clinical_closed_at' => $data['clinical_closed_at'] ?? $visit->clinical_closed_at,
+            'administrative_closed_at' => $data['administrative_closed_at'] ?? $visit->administrative_closed_at,
+            'financial_closed_at' => $data['financial_closed_at'] ?? $visit->financial_closed_at,
             'notes' => $data['notes'] ?? $visit->notes,
         ]);
 
-        return $visit->fresh(['patient', 'creator', 'orders.items.prestationUnit.prestation', 'orders.items.prestationUnit.unit']);
+        $encounterStatus = match ($data['status'] ?? null) {
+            VisitStatusEnum::COMPLETED->value => 'completed',
+            VisitStatusEnum::CANCELLED->value => 'cancelled',
+            default => null,
+        };
+
+        if ($encounterStatus !== null && $visit->encounter_id !== null) {
+            $visit->encounter()->update([
+                'status' => $encounterStatus,
+                'ended_at' => $data['closed_at'] ?? now(),
+            ]);
+        }
+
+        return $visit->fresh(['patient', 'creator', 'encounter.episode', 'orders.items.prestationUnit.prestation', 'orders.items.prestationUnit.unit']);
     }
 
     public function close(Visit $visit): Visit
     {
+        $this->closeClinical($visit);
+
+        return $this->closeAdministrative($visit);
+    }
+
+    public function closeClinical(Visit $visit): Visit
+    {
+        if ($visit->clinical_closed_at !== null) {
+            return $visit->fresh();
+        }
+
+        $hasActiveItems = $visit->orders()->whereHas('items', fn ($query) => $query->whereNotIn('workflow_status', ['completed', 'cancelled']))->exists();
+        if ($hasActiveItems) {
+            throw ValidationException::withMessages([
+                'visit' => ['Les actes cliniques doivent être terminés ou annulés avant la clôture clinique.'],
+            ]);
+        }
+
+        $visit->update(['clinical_closed_at' => now()]);
+        if ($visit->encounter_id !== null) {
+            $visit->encounter()->update(['status' => 'completed', 'ended_at' => now()]);
+        }
+
+        return $visit->fresh();
+    }
+
+    public function closeAdministrative(Visit $visit): Visit
+    {
+        if ($visit->clinical_closed_at === null) {
+            throw ValidationException::withMessages([
+                'visit' => ['La clôture clinique doit être réalisée avant la clôture administrative.'],
+            ]);
+        }
+
+        return $this->update($visit, [
+            'status' => VisitStatusEnum::COMPLETED->value,
+            'closed_at' => now(),
+            'administrative_closed_at' => now(),
+        ]);
+    }
+
+    public function closeFinancial(Visit $visit): Visit
+    {
+        if ($visit->administrative_closed_at === null) {
+            throw ValidationException::withMessages([
+                'visit' => ['La clôture administrative doit être réalisée avant la clôture financière.'],
+            ]);
+        }
+
         $hasUnpaidBills = $visit->billings()
             ->whereIn('status', ['issued', 'partially_paid'])
             ->where('balance_due', '>', 0)
@@ -169,14 +160,13 @@ class VisitService
 
         if ($hasUnpaidBills) {
             throw ValidationException::withMessages([
-                'visit' => ['Cette visite comporte des factures non soldées. Le patient doit régler son solde avant de clôturer la visite.'],
+                'visit' => ['Cette visite comporte des créances non soldées.'],
             ]);
         }
 
-        return $this->update($visit, [
-            'status' => VisitStatusEnum::COMPLETED->value,
-            'closed_at' => now(),
-        ]);
+        $visit->update(['financial_closed_at' => now()]);
+
+        return $visit->fresh();
     }
 
     public function find(int $id): Visit

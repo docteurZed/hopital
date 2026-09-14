@@ -51,6 +51,7 @@ export interface PrestationUnitListQuery {
 	per_page?: number
 	search?: string
     unit_id?: number | null
+	module_type?: string
     without_price?: boolean
     priced_only?: boolean
 }

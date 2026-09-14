@@ -87,4 +87,24 @@ class Unit extends Model
     {
         return $this->hasMany(Visit::class);
     }
+
+    public function clinicalFormTemplates()
+    {
+        return $this->hasMany(ClinicalFormTemplate::class);
+    }
+
+    public function hospitalRooms()
+    {
+        return $this->hasMany(HospitalRoom::class);
+    }
+
+    public function appointmentResources()
+    {
+        return $this->hasMany(AppointmentResource::class);
+    }
+
+    public function appointments()
+    {
+        return $this->hasMany(Appointment::class);
+    }
 }

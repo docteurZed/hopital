@@ -14,6 +14,7 @@ class PrestationUnitPrice extends Model
         'pbr',
         'coverage_type',
         'coverage_value',
+        'requires_prior_authorization',
     ];
 
     public function prestationUnit()

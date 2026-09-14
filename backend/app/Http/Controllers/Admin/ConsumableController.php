@@ -26,7 +26,8 @@ class ConsumableController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $paginator = $this->service->paginate($filters);
+        $result = $this->service->paginate($filters);
+        $paginator = $result['paginator'];
 
         return response()->json([
             'status' => true,
@@ -37,6 +38,17 @@ class ConsumableController extends Controller
                 'per_page' => $paginator->perPage(),
                 'total' => $paginator->total(),
             ],
+            'stats' => $result['stats'],
+        ]);
+    }
+
+    public function show(Request $request, Consumable $consumable): JsonResponse
+    {
+        $this->ensurePermission($request, PermissionEnum::VIEW_CONSUMABLES->value);
+
+        return response()->json([
+            'status' => true,
+            'data' => new ConsumableResource($consumable->load('stocks')),
         ]);
     }
 

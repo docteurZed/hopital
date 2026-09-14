@@ -5,7 +5,7 @@ import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, 
 import { MedicationsService, PharmacyService } from '@/services'
 import type { PaginationMeta, PharmacyStockRecord } from '@/types'
 import { toast } from 'vue-sonner'
-import { Package, Plus, TriangleAlert } from 'lucide-vue-next'
+import { History, Package, Plus, TriangleAlert } from 'lucide-vue-next'
 
 const stocks = ref<PharmacyStockRecord[]>([])
 const loading = ref(false)
@@ -17,6 +17,10 @@ const editingId = ref<number | null>(null)
 const medicationSearch = ref('')
 const medicationResults = ref<any[]>([])
 const searchingMedications = ref(false)
+const movementDialogOpen = ref(false)
+const movements = ref<any[]>([])
+const movementsLoading = ref(false)
+const movementStock = ref<PharmacyStockRecord | null>(null)
 const form = ref({ medication_id: '', batch_number: '', expiry_date: '', quantity_on_hand: '0', unit_cost: '0', unit_price: '0', notes: '' })
 
 function medicationLabel(medication: any) {
@@ -62,6 +66,17 @@ function openEdit(stock: PharmacyStockRecord) {
     }
     dialogOpen.value = true
 }
+
+async function openMovements(stock: PharmacyStockRecord) {
+    movementStock.value = stock
+    movementDialogOpen.value = true
+    movementsLoading.value = true
+    try { movements.value = await PharmacyService.getStockMovements(stock.id) }
+    catch (error: any) { toast.error(error?.message ?? 'Impossible de charger les mouvements de stock.') }
+    finally { movementsLoading.value = false }
+}
+
+function movementLabel(type: string) { return ({ receipt: 'Entrée', adjustment: 'Correction', dispensation: 'Délivrance', issuance: 'Délivrance consommable' } as Record<string, string>)[type] ?? type }
 
 async function save() {
     if (!editingId.value && !form.value.medication_id) { toast.error('Sélectionnez un médicament.'); return }
@@ -122,7 +137,7 @@ onMounted(() => fetchStocks())
                             <TableCell><Badge :variant="isLowStock(stock) ? 'destructive' : 'outline'" class="gap-1"><TriangleAlert v-if="isLowStock(stock)" class="w-3 h-3" />{{ stock.quantity_on_hand }}</Badge></TableCell>
                             <TableCell class="text-sm">{{ stock.unit_cost }}</TableCell>
                             <TableCell class="text-sm font-medium">{{ stock.unit_price }}</TableCell>
-                            <TableCell><Button variant="ghost" size="sm" @click="openEdit(stock)">Modifier</Button></TableCell>
+                            <TableCell><div class="flex gap-1"><Button variant="ghost" size="icon" title="Historique des mouvements" @click="openMovements(stock)"><History class="w-4 h-4" /></Button><Button variant="ghost" size="sm" @click="openEdit(stock)">Modifier</Button></div></TableCell>
                         </TableRow>
                         <TableRow v-if="!stocks.length"><TableCell colspan="7" class="py-8 text-center text-muted-foreground"><Package class="mx-auto mb-2 w-5 h-5 opacity-40" />Aucune entrée de stock.</TableCell></TableRow>
                     </template>
@@ -162,6 +177,9 @@ onMounted(() => fetchStocks())
                     <Button @click="save">Enregistrer</Button>
                 </DialogFooter>
             </DialogContent>
+        </Dialog>
+        <Dialog v-model:open="movementDialogOpen">
+            <DialogContent class="sm:max-w-2xl"><DialogHeader><DialogTitle>Historique du lot</DialogTitle><DialogDescription>{{ movementStock ? medicationLabel(movementStock.medication ?? {}) : '' }} · Lot {{ movementStock?.batch_number ?? 'sans numéro' }}</DialogDescription></DialogHeader><div v-if="movementsLoading" class="py-6 text-sm text-muted-foreground">Chargement des mouvements...</div><div v-else-if="!movements.length" class="border border-dashed py-6 text-center text-sm text-muted-foreground">Aucun mouvement enregistré pour ce lot.</div><div v-else class="max-h-80 space-y-2 overflow-y-auto"><div v-for="movement in movements" :key="movement.id" class="flex items-center justify-between gap-3 border p-3"><div><p class="text-sm font-medium">{{ movementLabel(movement.movement_type) }} <span :class="movement.quantity >= 0 ? 'text-emerald-600' : 'text-destructive'">{{ movement.quantity >= 0 ? '+' : '' }}{{ movement.quantity }}</span></p><p class="text-xs text-muted-foreground">{{ movement.reason ?? 'Sans motif' }} · {{ new Date(movement.occurred_at).toLocaleString('fr-FR') }}</p></div><div class="text-right text-xs text-muted-foreground"><p>{{ movement.quantity_before }} → {{ movement.quantity_after }}</p><p>{{ movement.recorder?.full_name ?? 'Système' }}</p></div></div></div><DialogFooter><Button variant="outline" @click="movementDialogOpen = false">Fermer</Button></DialogFooter></DialogContent>
         </Dialog>
     </AdminWrapper>
 </template>

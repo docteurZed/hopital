@@ -13,8 +13,28 @@ class AdmissionOpenVisitRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return (bool) $this->user()?->can(PermissionEnum::CREATE_VISITS->value)
-            || (bool) $this->user()?->can(PermissionEnum::CASHIER_CREATE_VISITS->value);
+        if (!$this->user()) return false;
+        $orders = $this->input('initial_orders', []);
+        if (!$orders) {
+            return $this->user()->can(PermissionEnum::CREATE_VISITS->value)
+                || $this->user()->can(PermissionEnum::CASHIER_CREATE_VISITS->value);
+        }
+
+        return collect($orders)->pluck('type')->every(
+            fn (?string $type): bool => $this->user()->can($this->permissionForOrderType($type))
+        );
+    }
+
+    private function permissionForOrderType(?string $type): string
+    {
+        return match ($type) {
+            'CONSULTATION' => PermissionEnum::CREATE_CONSULTATIONS->value,
+            'LAB' => PermissionEnum::CREATE_LABORATORY->value,
+            'IMAGING' => PermissionEnum::CREATE_IMAGING->value,
+            'CARE' => PermissionEnum::CREATE_CARE->value,
+            'HOSPITALIZATION' => PermissionEnum::MANAGE_HOSPITALIZATIONS->value,
+            default => PermissionEnum::CREATE_VISITS->value,
+        };
     }
 
     /**
@@ -24,6 +44,9 @@ class AdmissionOpenVisitRequest extends FormRequest
     {
         return [
             'patient_id' => ['required', 'integer', 'exists:patients,id'],
+            'episode_of_care_id' => ['nullable', 'integer', 'exists:episodes_of_care,id'],
+            'encounter_type' => ['nullable', Rule::in(['initial', 'follow_up', 'referral', 'emergency'])],
+            'follow_up_of_encounter_id' => ['nullable', 'integer', 'exists:encounters,id'],
             'arrival_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string'],
             'initial_orders' => ['nullable', 'array'],

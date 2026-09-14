@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Badge, Button } from '@/components'
+import { Badge, Button, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components'
 import { AdminWrapper } from '../components'
 import { ClinicalQueueService } from '@/services'
-import { ArrowLeft, CheckCircle2, FileText, ScanLine, UserRound } from 'lucide-vue-next'
+import { ArrowLeft, ScanLine } from 'lucide-vue-next'
 import { formatDate } from '@/lib/utils'
 import { toast } from 'vue-sonner'
 
@@ -17,6 +17,7 @@ const entry = ref<any>(null)
 const patient = computed(() => entry.value?.order?.visit?.patient)
 const report = computed(() => entry.value?.imaging_report)
 const examName = computed(() => entry.value?.prestation_unit?.prestation?.name ?? 'Examen d’imagerie')
+const items = computed(() => report.value?.items ?? [])
 const validatorName = computed(() => report.value?.validator?.full_name ?? report.value?.validated_by ?? '—')
 const validatedAt = computed(() => report.value?.validated_at ? formatDate(report.value.validated_at, true) : null)
 
@@ -55,39 +56,30 @@ onMounted(loadReport)
                                 <code class="text-xs bg-background px-2 py-0.5 rounded">Admission #{{ entry?.order?.visit?.id ?? '—' }}</code>
                                 <Badge variant="outline">{{ examName }}</Badge>
                             </div>
+                            <p v-if="report?.validated_at" class="mt-2 text-xs text-muted-foreground">Interprété par {{ validatorName }} le {{ validatedAt }}</p>
                         </div>
                     </div>
                     <Badge :variant="report?.validated_at ? 'default' : 'outline'">{{ report?.validated_at ? 'Validé' : 'À valider' }}</Badge>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div class="rounded-2xl border bg-card p-4">
-                    <UserRound class="w-4 h-4 text-slate-500 mb-2" />
-                    <p class="text-sm font-semibold truncate">{{ patient?.full_name ?? '—' }}</p>
-                    <p class="text-xs text-muted-foreground">Patient</p>
-                </div>
-                <div class="rounded-2xl border bg-card p-4">
-                    <FileText class="w-4 h-4 text-blue-600 mb-2" />
-                    <p class="text-sm font-semibold truncate">{{ examName }}</p>
-                    <p class="text-xs text-muted-foreground">Examen</p>
-                </div>
-                <div class="rounded-2xl border bg-card p-4">
-                    <CheckCircle2 class="w-4 h-4 text-emerald-600 mb-2" />
-                    <p class="text-sm font-semibold truncate">{{ validatedAt ?? 'Non validé' }}</p>
-                    <p class="text-xs text-muted-foreground">{{ validatedAt ? `Par ${validatorName}` : 'Validation en attente' }}</p>
-                </div>
-            </div>
-
-            <section class="rounded-2xl border bg-card p-5 sm:p-6">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b pb-4 mb-4">
+            <section class="rounded-2xl border bg-card overflow-hidden">
+                <div class="p-5 sm:p-6 border-b">
                     <div>
-                        <h2 class="text-base font-semibold">Compte-rendu</h2>
-                        <p class="text-sm text-muted-foreground">Lecture seule pour les utilisateurs autorisés à voir l’imagerie.</p>
+                        <h2 class="text-base font-semibold">Détail du compte-rendu</h2>
+                        <p class="text-sm text-muted-foreground">Valeurs renseignées pour chaque paramètre de l’examen.</p>
                     </div>
-                    <Badge :variant="report?.validated_at ? 'default' : 'outline'">{{ report?.validated_at ? `${validatedAt} · ${validatorName}` : 'Non validé' }}</Badge>
                 </div>
-                <p class="whitespace-pre-wrap text-sm leading-6">{{ report?.report || 'Aucun compte-rendu renseigné.' }}</p>
+                <Table v-if="items.length">
+                    <TableHeader><TableRow class="bg-muted/20"><TableHead><h3 class="text-lg font-bold">Paramètre</h3></TableHead><TableHead><h3 class="text-lg font-bold">Valeur</h3></TableHead></TableRow></TableHeader>
+                    <TableBody><TableRow v-for="item in items" :key="item.id"><TableCell class="py-4 font-medium">{{ item.parameter_label }}</TableCell><TableCell class="py-4">{{ item.value ?? '—' }}<span v-if="item.unit" class="ml-1 text-muted-foreground">{{ item.unit }}</span></TableCell></TableRow></TableBody>
+                </Table>
+                <p v-if="report?.report" class="whitespace-pre-wrap text-sm leading-6 border-t px-5 py-5">{{ report.report }}</p>
+                <div v-if="report?.conclusion" class="border-t px-5 py-5">
+                    <h2 class="text-base font-semibold">Conclusion</h2>
+                    <p class="mt-3 whitespace-pre-wrap text-sm leading-6">{{ report.conclusion }}</p>
+                </div>
+                <p v-if="!items.length && !report?.report && !report?.conclusion" class="px-5 pb-5 text-sm text-muted-foreground">Aucun résultat renseigné.</p>
             </section>
         </div>
     </AdminWrapper>

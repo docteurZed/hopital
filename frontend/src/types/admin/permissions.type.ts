@@ -64,6 +64,7 @@ export enum PermissionEnum {
 
     MANAGE_CASH_SESSIONS = 'gérer sa caisse',
     RECEIVE_CASH_REMITTANCES = 'réceptionner les versements de caisse',
+    VIEW_ACCOUNTING = 'voir la comptabilité centrale',
 
     VIEW_LABORATORY = 'voir le laboratoire',
     CREATE_LABORATORY = 'saisir les analyses',

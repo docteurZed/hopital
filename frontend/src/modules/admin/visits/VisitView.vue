@@ -26,11 +26,13 @@ import {
     Textarea,
 } from '@/components'
 import { useVisits, useOrders, usePrestationUnits, useUnits } from '@/composables'
+import { useAuthStore } from '@/stores'
 import type { OrderItem, Visits } from '@/types'
 import {
     ORDER_ITEM_WORKFLOW_STATUS_LABELS,
     ORDER_STATUS_LABELS,
     VISIT_STATUS_LABELS,
+    PermissionEnum,
 } from '@/types'
 import { BillingService } from '@/services'
 import { BILLING_DOCUMENT_STATUS_LABELS, BILLING_STATUS_LABELS, type BillingRecord } from '@/types'
@@ -51,10 +53,12 @@ import {
     PackageSearch,
     CircleAlert,
     Banknote,
+    ArrowRight,
 } from 'lucide-vue-next'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const visitId = computed(() => Number(route.params.id))
 const { fetchVisit } = useVisits()
 const { createOrder, validationErrors: orderValidationErrors } = useOrders()
@@ -82,6 +86,11 @@ const insuranceDialogOpen = ref(false)
 const insuranceBilling = ref<BillingRecord | null>(null)
 const selectedBillingInsuranceId = ref('')
 const isVisitClosed = computed(() => ['completed', 'cancelled'].includes(visit.value?.status ?? ''))
+const canCreateOrders = computed(() => auth.can(PermissionEnum.CREATE_VISITS))
+const canViewBillings = computed(() => auth.can(PermissionEnum.VIEW_BILLINGS))
+const canIssueBillings = computed(() => auth.can(PermissionEnum.CREATE_BILLINGS))
+const canRecordPayments = computed(() => auth.can(PermissionEnum.RECORD_PAYMENTS))
+const canCancelBillings = computed(() => auth.can(PermissionEnum.CANCEL_BILLINGS))
 const ordersPage = ref(1)
 const ordersPerPage = ref(10)
 const billingsPage = ref(1)
@@ -162,6 +171,10 @@ const insuranceSelectOptions = computed(() => [
 ])
 
 function openBillingDialog() {
+    if (!canIssueBillings.value) {
+        toast.error('Vous n’avez pas la permission d’émettre une facture.')
+        return
+    }
     if (isVisitClosed.value) {
         toast.error('Impossible d’émettre une facture pour une admission terminée ou annulée.')
         return
@@ -204,7 +217,22 @@ function orderItemModule(item: OrderItem) {
     return item.prestation_unit?.prestation?.module_type ?? null
 }
 
+function canViewOrderItem(item: OrderItem): boolean {
+    const permissionByModule: Record<string, string> = {
+        consultation: PermissionEnum.VIEW_CONSULTATIONS,
+        laboratory: PermissionEnum.VIEW_LABORATORY,
+        imaging: PermissionEnum.VIEW_IMAGING,
+        care: PermissionEnum.VIEW_CARE,
+        hospitalization: PermissionEnum.VIEW_HOSPITALIZATIONS,
+        pharmacy: PermissionEnum.VIEW_PHARMACY_STOCK,
+    }
+
+    const permission = permissionByModule[orderItemModule(item) ?? '']
+    return permission ? auth.can(permission) : false
+}
+
 function orderItemActionLabel(item: OrderItem) {
+    if (!canViewOrderItem(item)) return null
     const module = orderItemModule(item)
     if (module === 'consultation') return 'Voir consultation'
     if (module === 'laboratory') return item.workflow_status === 'ready' ? 'Prélever' : 'Voir analyse'
@@ -281,6 +309,10 @@ function removeOrderItem(index: number) {
 }
 
 async function addOrder() {
+    if (!canCreateOrders.value) {
+        toast.error('Vous n’avez pas la permission d’ajouter une commande.')
+        return
+    }
     if (isVisitClosed.value) {
         toast.error('Impossible d’ajouter une commande à une admission terminée ou annulée.')
         return
@@ -292,7 +324,7 @@ async function addOrder() {
 
     loading.value = true
     try {
-        await createOrder({
+        const order = await createOrder({
             visit_id: visit.value.id,
             unit_id: destinationUnitId.value ? Number(destinationUnitId.value) : null,
             items: orderItems.value.map((item) => ({
@@ -300,11 +332,37 @@ async function addOrder() {
             })),
         })
         await loadVisit()
-        await loadBilling()
         orderDialogOpen.value = false
         destinationUnitId.value = ''
         orderItems.value = [{ prestationUnitId: '' }]
-        toast.success('Commande ajoutée à l’admission.')
+        if (order.items?.length) {
+            try {
+                if (!canIssueBillings.value) {
+                    toast.success('Commande ajoutée à l’admission.')
+                    await loadBilling()
+                    return
+                }
+                let billing = await BillingService.generateBill({
+                    visit_id: visit.value.id,
+                    order_item_ids: order.items.map((item) => item.id),
+                })
+                billing = await BillingService.issueBill(billing.id)
+                toast.success('Commande ajoutée et facture générée.')
+                if (canRecordPayments.value) {
+                    router.push({
+                        name: 'admin.billing.payment.create',
+                        params: { id: billing.id },
+                    })
+                } else {
+                    toast.success('Commande ajoutée et facture générée.')
+                }
+            } catch (billingError: any) {
+                toast.error(billingError?.message ?? 'Commande ajoutée, mais la facture n’a pas pu être générée.')
+            }
+        } else {
+            toast.success('Commande ajoutée à l’admission.')
+        }
+        await loadBilling()
     } catch (e: any) {
         if (e?.status !== 422) {
             toast.error('Erreur lors de la création de la commande.')
@@ -325,7 +383,10 @@ function billingItemFor(orderItemId: number) {
 }
 
 async function loadBilling() {
-    if (!visit.value) return
+    if (!visit.value || !canViewBillings.value) {
+        billings.value = []
+        return
+    }
 
     const response = await BillingService.getBills({
         visit_id: visit.value.id,
@@ -345,7 +406,17 @@ function toggleOrderItem(orderItemId: number) {
     selectedOrderItemIds.value.push(orderItemId)
 }
 
+// Total estimé des éléments sélectionnés dans le dialogue de facturation
+const selectedItemsPreview = computed(() => {
+    const all = billableOrderGroups.value.flatMap((group) => group.items)
+    return all.filter((item) => selectedOrderItemIds.value.includes(item.id))
+})
+
 async function billSelectedItems() {
+    if (!canIssueBillings.value) {
+        toast.error('Vous n’avez pas la permission d’émettre une facture.')
+        return
+    }
     if (isVisitClosed.value) {
         toast.error('Impossible d’émettre une facture pour une admission terminée ou annulée.')
         return
@@ -386,6 +457,10 @@ async function billSelectedItems() {
 }
 
 function openBillingPayment(billing: BillingRecord) {
+    if (!canRecordPayments.value) {
+        toast.error('Vous n’avez pas la permission d’encaisser un paiement.')
+        return
+    }
     router.push({
         name: 'admin.billing.payment.create',
         params: { id: billing.id },
@@ -393,6 +468,10 @@ function openBillingPayment(billing: BillingRecord) {
 }
 
 function openCancelDialog(billing: BillingRecord) {
+    if (!canCancelBillings.value) {
+        toast.error('Vous n’avez pas la permission d’annuler une facture.')
+        return
+    }
     billingToCancel.value = billing
     cancellationReason.value = ''
     cancelValidationErrors.value = {}
@@ -496,131 +575,121 @@ onMounted(async () => {
 <template>
     <AdminWrapper :title="`Admission ${visit?.reference ?? '#' + visitId}`">
         <div v-if="visit" class="space-y-5">
-            <!-- Header, sur le modèle de PatientView (inchangé) -->
+            <!-- ===================== HEADER ===================== -->
             <div class="relative overflow-hidden rounded-2xl border bg-card">
-                <div
-                    class="h-16 bg-gradient-to-r from-primary/40 via-transparent to-primary/40"
-                ></div>
+                <div class="h-16 bg-gradient-to-r from-primary/30 via-secondary/10 to-secondary/30"></div>
                 <div class="px-6 pb-6 -mt-8">
                     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
                         <div class="flex items-end gap-4 min-w-0">
-                            <div
-                                class="w-16 h-16 rounded-full bg-background shadow-sm border flex items-center justify-center shrink-0"
-                            >
-                                <span class="text-lg font-bold text-primary uppercase">{{
-                                    visit.patient?.initials ?? '—'
-                                }}</span>
+                            <div class="w-16 h-16 rounded-full bg-background shadow-sm border flex items-center justify-center shrink-0">
+                                <span class="text-lg font-bold text-primary uppercase">{{ visit.patient?.initials ?? '—' }}</span>
                             </div>
                             <div class="pb-1 min-w-0">
-                                <h2 class="text-lg font-bold truncate">
-                                    {{ visit.patient?.full_name ?? '—' }}
-                                </h2>
+                                <h2 class="text-lg font-bold truncate">{{ visit.patient?.full_name ?? '—' }}</h2>
                                 <div class="flex items-center gap-2 mt-1 flex-wrap">
-                                    <code
-                                        class="text-xs bg-background px-2 py-0.5 rounded font-mono text-muted-foreground"
-                                    >
+                                    <code class="text-xs bg-muted px-2 py-0.5 rounded font-mono text-muted-foreground">
                                         {{ visit.reference }}
                                     </code>
-                                    <Badge variant="outline">{{
-                                        VISIT_STATUS_LABELS[visit.status]
-                                    }}</Badge>
-                                    <span
-                                        v-if="primaryInsurance"
-                                        class="inline-flex items-center gap-1 text-xs bg-emerald-50 text-emerald-700 dark:bg-emerald-950 px-2 py-0.5 rounded-full font-medium"
-                                    >
-                                        <ShieldCheck class="w-3 h-3" />
-                                        {{
-                                            primaryInsurance.insurance_name ??
-                                            primaryInsurance.reference
-                                        }}
-                                    </span>
-                                    <span
-                                        v-else
-                                        class="inline-flex items-center text-xs text-muted-foreground px-2 py-0.5"
-                                    >
-                                        Aucune assurance active
-                                    </span>
+                                    <Badge :variant="visit.status === 'in_progress' ? 'default' : 'outline'">
+                                        {{ VISIT_STATUS_LABELS[visit.status] }}
+                                    </Badge>
                                 </div>
                             </div>
                         </div>
-                        <div class="text-sm text-muted-foreground sm:text-right space-y-0.5">
-                            <p>
-                                Arrivée :
-                                {{ visit.arrival_at ? formatDate(visit.arrival_at, true) : '—' }}
-                            </p>
-                            <p v-if="visit.closed_at">
-                                Clôture : {{ formatDate(visit.closed_at, true) }}
-                            </p>
+
+                        <!-- Statut assurance : bloc dédié, lisible immédiatement -->
+                        <div
+                            class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium shrink-0"
+                            :class="primaryInsurance ? 'bg-emerald-50 text-emerald-700' : 'bg-muted text-muted-foreground'"
+                        >
+                            <ShieldCheck class="w-4 h-4 shrink-0" />
+                            <span v-if="primaryInsurance">
+                                Assuré · {{ primaryInsurance.insurance_name ?? primaryInsurance.reference }}
+                            </span>
+                            <span v-else>Patient sans assurance active</span>
                         </div>
                     </div>
+
+                    <div class="text-sm text-muted-foreground mt-3 flex flex-wrap gap-x-6 gap-y-1">
+                        <span>Arrivée le {{ visit.arrival_at ? formatDate(visit.arrival_at, true) : '—' }}</span>
+                        <span v-if="visit.closed_at">Clôturée le {{ formatDate(visit.closed_at, true) }}</span>
+                    </div>
                 </div>
             </div>
 
-            <!-- Bandeau d'information si l'admission est clôturée -->
+            <!-- Bandeau clôture -->
             <div
                 v-if="isVisitClosed"
-                class="flex items-center gap-2 rounded-xl border border-dashed bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
+                class="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
             >
                 <CircleAlert class="w-4 h-4 shrink-0" />
-                Cette admission est {{ visit.status === 'cancelled' ? 'annulée' : 'terminée' }} :
-                les commandes et la facturation ne sont plus modifiables.
+                <span>
+                    Cette admission est <strong>{{ visit.status === 'cancelled' ? 'annulée' : 'terminée' }}</strong>.
+                    Vous ne pouvez plus ajouter de commande ni émettre de facture.
+                </span>
             </div>
 
-            <!-- Indicateurs rapides -->
+            <!-- ===================== INDICATEURS RAPIDES ===================== -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div class="rounded-xl border bg-card p-4 flex items-center gap-3">
-                    <span
-                        class="w-9 h-9 rounded-lg bg-sky-500/10 text-sky-600 flex items-center justify-center shrink-0"
-                    >
-                        <PackageSearch class="w-4 h-4" />
+                    <span class="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <PackageSearch class="w-5 h-5" />
                     </span>
                     <div class="min-w-0">
-                        <p class="text-xs text-muted-foreground">Commandes</p>
-                        <p class="text-base font-semibold">{{ ordersCount }}</p>
+                        <p class="text-xs text-muted-foreground">Commandes passées</p>
+                        <p class="text-lg font-bold">{{ ordersCount }}</p>
                     </div>
                 </div>
+
                 <div class="rounded-xl border bg-card p-4 flex items-center gap-3">
-                    <span
-                        class="w-9 h-9 rounded-lg bg-violet-500/10 text-violet-600 flex items-center justify-center shrink-0"
-                    >
-                        <Receipt class="w-4 h-4" />
+                    <span class="w-10 h-10 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0">
+                        <Receipt class="w-5 h-5" />
                     </span>
                     <div class="min-w-0">
-                        <p class="text-xs text-muted-foreground">Total facturé</p>
-                        <p class="text-base font-semibold">{{ totalBilledAmount.toFixed(2) }}</p>
+                        <p class="text-xs text-muted-foreground">Montant total facturé</p>
+                        <p class="text-lg font-bold">{{ totalBilledAmount.toFixed(2) }} FCFA</p>
                     </div>
                 </div>
-                <div class="rounded-xl border bg-card p-4 flex items-center gap-3">
+
+                <!-- KPI le plus actionnable : mis en évidence visuellement -->
+                <div
+                    class="rounded-xl border-2 p-4 flex items-center gap-3"
+                    :class="totalBalanceDue > 0 ? 'border-amber-300 bg-amber-50' : 'border-emerald-200 bg-emerald-50'"
+                >
                     <span
-                        class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                        :class="totalBalanceDue > 0 ? 'bg-amber-500/10 text-amber-600' : 'bg-emerald-500/10 text-emerald-600'"
+                        class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
+                        :class="totalBalanceDue > 0 ? 'bg-amber-500/15 text-amber-700' : 'bg-emerald-500/15 text-emerald-700'"
                     >
-                        <Banknote class="w-4 h-4" />
+                        <Banknote class="w-5 h-5" />
                     </span>
                     <div class="min-w-0">
-                        <p class="text-xs text-muted-foreground">Reste à payer</p>
-                        <p class="text-base font-semibold">{{ totalBalanceDue.toFixed(2) }}</p>
+                        <p class="text-xs" :class="totalBalanceDue > 0 ? 'text-amber-700' : 'text-emerald-700'">
+                            Reste à encaisser
+                        </p>
+                        <p class="text-lg font-bold" :class="totalBalanceDue > 0 ? 'text-amber-800' : 'text-emerald-800'">
+                            {{ totalBalanceDue.toFixed(2) }} FCFA
+                        </p>
                     </div>
                 </div>
             </div>
 
+            <!-- ===================== ONGLETS ===================== -->
             <Tabs v-model="activeTab" class="w-full">
                 <TabsList class="h-10 w-full justify-start overflow-x-auto">
                     <TabsTrigger value="commandes" class="cursor-pointer gap-2">
                         <ClipboardList class="w-4 h-4" /> Commandes
                     </TabsTrigger>
-                    <TabsTrigger value="facturation" class="cursor-pointer gap-2">
+                    <TabsTrigger v-if="canViewBillings" value="facturation" class="cursor-pointer gap-2">
                         <Receipt class="w-4 h-4" /> Facturation
                     </TabsTrigger>
                 </TabsList>
 
+                <!-- ----------- ONGLET COMMANDES ----------- -->
                 <TabsContent value="commandes" class="mt-4">
                     <div class="rounded-2xl border bg-card p-6 space-y-4">
                         <div class="flex items-center justify-between gap-3 flex-wrap">
                             <div class="flex items-center gap-2">
-                                <span
-                                    class="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-600 flex items-center justify-center shrink-0"
-                                >
+                                <span class="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                                     <ClipboardList class="w-4 h-4" />
                                 </span>
                                 <div>
@@ -630,12 +699,7 @@ onMounted(async () => {
                                     </p>
                                 </div>
                             </div>
-                            <Button
-                                v-if="!isVisitClosed"
-                                size="sm"
-                                class="gap-2"
-                                @click="openOrderDialog"
-                            >
+                            <Button v-if="!isVisitClosed && canCreateOrders" size="sm" class="gap-2" @click="openOrderDialog">
                                 <Plus class="w-4 h-4" /> Nouvelle commande
                             </Button>
                         </div>
@@ -648,11 +712,7 @@ onMounted(async () => {
                         </div>
 
                         <div v-else class="space-y-4">
-                            <div
-                                v-for="order in paginatedOrders"
-                                :key="order.id"
-                                class="rounded-xl border p-4 space-y-3"
-                            >
+                            <div v-for="order in paginatedOrders" :key="order.id" class="rounded-xl border p-4 space-y-3">
                                 <div class="flex flex-wrap items-center justify-between gap-3">
                                     <div>
                                         <p class="font-semibold text-sm">{{ order.reference }}</p>
@@ -660,67 +720,50 @@ onMounted(async () => {
                                             {{ order.items?.length ?? 0 }} élément(s)
                                         </p>
                                     </div>
-                                    <Badge variant="outline">{{
-                                        ORDER_STATUS_LABELS[order.status]
-                                    }}</Badge>
+                                    <Badge variant="outline">{{ ORDER_STATUS_LABELS[order.status] }}</Badge>
                                 </div>
+
                                 <div class="space-y-2 border-t pt-3">
                                     <div
                                         v-for="item in order.items ?? []"
                                         :key="item.id"
-                                        class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2"
+                                        class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2.5"
                                     >
                                         <div class="flex items-center gap-3 min-w-0">
-                                            <Switch
-                                                v-if="isItemBillable(item)"
-                                                :model-value="selectedOrderItemIds.includes(item.id)"
-                                                @update:model-value="toggleOrderItem(item.id)"
-                                            />
-                                            <div
-                                                v-else
-                                                class="w-8 h-8 rounded-lg bg-background flex items-center justify-center shrink-0"
-                                            >
-                                                <ClipboardList
-                                                    class="w-4 h-4 text-muted-foreground"
-                                                />
+                                            <div class="w-8 h-8 rounded-lg bg-background flex items-center justify-center shrink-0">
+                                                <ClipboardList class="w-4 h-4 text-muted-foreground" />
                                             </div>
                                             <div class="min-w-0">
-                                                <p class="text-sm font-medium truncate">
-                                                    {{
-                                                        orderItemLabel(item)
-                                                    }}
-                                                </p>
-                                                <p class="text-xs text-muted-foreground">
-                                                    {{ orderItemUnitLabel(item) }}
-                                                </p>
+                                                <p class="text-sm font-medium truncate">{{ orderItemLabel(item) }}</p>
+                                                <p class="text-xs text-muted-foreground">{{ orderItemUnitLabel(item) }}</p>
                                             </div>
                                         </div>
-                                        <div class="flex items-center gap-3 text-sm shrink-0">
-                                            <Button v-if="orderItemActionLabel(item)" variant="ghost" size="sm" @click="openOrderItem(item)">{{ orderItemActionLabel(item) }}</Button>
-                                            <Badge variant="outline">{{
-                                                ORDER_ITEM_WORKFLOW_STATUS_LABELS[
-                                                    item.workflow_status
-                                                ]
-                                            }}</Badge>
-                                            <template v-if="billingItemFor(item.id)">
-                                                <span class="text-muted-foreground">
-                                                    {{
-                                                        billingItemFor(
-                                                            item.id,
-                                                        )?.patient_amount?.toFixed(2)
-                                                    }}
-                                                </span>
-                                                <Badge variant="outline">{{
-                                                    BILLING_STATUS_LABELS[
-                                                        billingItemFor(item.id)!.status
-                                                    ]
-                                                }}</Badge>
-                                            </template>
+
+                                        <div class="flex items-center gap-2 text-sm shrink-0 flex-wrap justify-end">
+                                            <Badge variant="outline">{{ ORDER_ITEM_WORKFLOW_STATUS_LABELS[item.workflow_status] }}</Badge>
+
+                                            <!-- Statut de facturation explicite -->
+                                            <span
+                                                v-if="billingItemFor(item.id)"
+                                                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+                                                :class="billingItemFor(item.id)!.status === 'paid'
+                                                    ? 'bg-emerald-100 text-emerald-700'
+                                                    : 'bg-sky-100 text-sky-700'"
+                                            >
+                                                {{ billingItemFor(item.id)?.patient_amount?.toFixed(2) }} FCFA
+                                                · {{ BILLING_STATUS_LABELS[billingItemFor(item.id)!.status] }}
+                                            </span>
+                                            <span v-else class="text-xs text-muted-foreground italic">Non facturé</span>
+
+                                            <Button v-if="orderItemActionLabel(item)" variant="ghost" size="sm" @click="openOrderItem(item)">
+                                                {{ orderItemActionLabel(item) }}
+                                            </Button>
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
+
                         <AdminServerPagination
                             :total="sortedOrders.length"
                             :current-page="ordersPage"
@@ -737,13 +780,12 @@ onMounted(async () => {
                     </div>
                 </TabsContent>
 
-                <TabsContent value="facturation" class="mt-4">
+                <!-- ----------- ONGLET FACTURATION ----------- -->
+                <TabsContent v-if="canViewBillings" value="facturation" class="mt-4">
                     <div class="rounded-2xl border bg-card p-6 space-y-4">
                         <div class="flex items-center justify-between gap-3 flex-wrap">
                             <div class="flex items-center gap-2">
-                                <span
-                                    class="w-8 h-8 rounded-lg bg-violet-500/10 text-violet-600 flex items-center justify-center shrink-0"
-                                >
+                                <span class="w-8 h-8 rounded-lg bg-accent text-accent-foreground flex items-center justify-center shrink-0">
                                     <Receipt class="w-4 h-4" />
                                 </span>
                                 <div>
@@ -753,12 +795,7 @@ onMounted(async () => {
                                     </p>
                                 </div>
                             </div>
-                            <Button
-                                v-if="!isVisitClosed"
-                                size="sm"
-                                class="gap-2"
-                                @click="openBillingDialog"
-                            >
+                            <Button v-if="!isVisitClosed && canIssueBillings" size="sm" class="gap-2" @click="openBillingDialog">
                                 <Receipt class="w-4 h-4" /> Émettre facture
                             </Button>
                         </div>
@@ -771,79 +808,61 @@ onMounted(async () => {
                         </div>
 
                         <div v-else class="space-y-3">
-                            <div
-                                v-for="currentBilling in paginatedBillings"
-                                :key="currentBilling.id"
-                                class="rounded-xl border p-4 space-y-3"
-                            >
+                            <div v-for="currentBilling in paginatedBillings" :key="currentBilling.id" class="rounded-xl border p-4 space-y-3">
                                 <div class="flex flex-wrap items-start justify-between gap-3">
                                     <div>
-                                        <p class="font-semibold text-sm">
-                                            Facture {{ currentBilling.reference }}
+                                        <p class="font-semibold text-sm">Facture {{ currentBilling.reference }}</p>
+                                        <p class="text-xs text-muted-foreground mt-0.5">
+                                            {{ currentBilling.items?.length ?? 0 }} élément(s) · Total {{ currentBilling.total_amount.toFixed(2) }} FCFA
                                         </p>
-                                        <p class="text-xs text-muted-foreground">
-                                            {{ currentBilling.items?.length ?? 0 }} élément(s) ·
-                                            Total {{ currentBilling.total_amount.toFixed(2) }} ·
-                                            Reste {{ currentBilling.balance_due.toFixed(2) }}
-                                        </p>
-                                        <p
-                                            v-if="currentBilling.insurance_amount > 0"
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Part assurance
-                                            {{ currentBilling.insurance_amount.toFixed(2) }} · Part
-                                            patient
-                                            {{ currentBilling.patient_amount.toFixed(2) }}
+                                        <p v-if="currentBilling.insurance_amount > 0" class="text-xs text-muted-foreground">
+                                            Assurance {{ currentBilling.insurance_amount.toFixed(2) }} FCFA · Patient {{ currentBilling.patient_amount.toFixed(2) }} FCFA
                                         </p>
                                     </div>
-                                    <Badge :variant="billingStatusVariant(currentBilling.status)">{{
-                                        BILLING_DOCUMENT_STATUS_LABELS[currentBilling.status]
-                                    }}</Badge>
+                                    <Badge :variant="billingStatusVariant(currentBilling.status)">
+                                        {{ BILLING_DOCUMENT_STATUS_LABELS[currentBilling.status] }}
+                                    </Badge>
                                 </div>
-                                <div class="flex flex-wrap gap-2 border-t pt-3">
-                                    <Button
-                                        v-if="
-                                            currentBilling.balance_due > 0 &&
-                                            currentBilling.status !== 'cancelled'
-                                        "
-                                        variant="outline"
-                                        size="sm"
-                                        @click="openBillingPayment(currentBilling)"
-                                    >
-                                        <WalletCards class="mr-2 h-4 w-4" /> Régler
+
+                                <!-- Reste dû : mis en avant avec l'action principale -->
+                                <div
+                                    v-if="currentBilling.balance_due > 0 && currentBilling.status !== 'cancelled'"
+                                    class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2"
+                                >
+                                    <span class="text-sm text-amber-800">
+                                        Reste à régler : <strong>{{ currentBilling.balance_due.toFixed(2) }} FCFA</strong>
+                                    </span>
+                                    <Button v-if="canRecordPayments" size="sm" @click="openBillingPayment(currentBilling)">
+                                        <WalletCards class="mr-2 h-4 w-4" /> Encaisser un paiement
+                                    </Button>
+                                </div>
+
+                                <!-- Actions secondaires -->
+                                <div class="flex flex-wrap gap-1 border-t pt-2">
+                                    <Button variant="ghost" size="sm" @click="printBilling(currentBilling)">
+                                        <Printer class="mr-1.5 h-3.5 w-3.5" /> Imprimer
                                     </Button>
                                     <Button
-                                        v-if="
-                                            currentBilling.paid_amount === 0 &&
-                                            currentBilling.status !== 'cancelled'
-                                        "
-                                        variant="destructive"
-                                        size="sm"
-                                        @click="openCancelDialog(currentBilling)"
-                                    >
-                                        <Ban class="mr-2 h-4 w-4" /> Annuler
-                                    </Button>
-                                    <Button
-                                        v-if="
-                                            currentBilling.insurance_amount > 0 &&
-                                            currentBilling.status !== 'cancelled'
-                                        "
-                                        variant="outline"
+                                        v-if="currentBilling.insurance_amount > 0 && currentBilling.status !== 'cancelled'"
+                                        variant="ghost"
                                         size="sm"
                                         @click="openInsuranceDialog(currentBilling)"
                                     >
-                                        <FileText class="mr-2 h-4 w-4" /> Bordereau assurance
+                                        <FileText class="mr-1.5 h-3.5 w-3.5" /> Bordereau assurance
                                     </Button>
                                     <Button
-                                        variant="outline"
+                                        v-if="canCancelBillings && currentBilling.paid_amount === 0 && currentBilling.status !== 'cancelled'"
+                                        variant="ghost"
                                         size="sm"
-                                        @click="printBilling(currentBilling)"
+                                        class="text-destructive hover:text-destructive ml-auto"
+                                        @click="openCancelDialog(currentBilling)"
                                     >
-                                        <Printer class="mr-2 h-4 w-4" /> Imprimer
+                                        <Ban class="mr-1.5 h-3.5 w-3.5" /> Annuler la facture
                                     </Button>
                                 </div>
                             </div>
                         </div>
+
                         <AdminServerPagination
                             :total="billings.length"
                             :current-page="billingsPage"
@@ -862,15 +881,20 @@ onMounted(async () => {
             </Tabs>
         </div>
 
-        <!-- Dialog : nouvelle commande -->
+        <!-- ===================== DIALOG : NOUVELLE COMMANDE ===================== -->
         <Dialog v-model:open="orderDialogOpen">
             <DialogContent class="max-w-lg max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Nouvelle commande</DialogTitle>
-                    <DialogDescription
-                        >Ajoutez une ou plusieurs prestations à cette admission.</DialogDescription
-                    >
+                    <DialogDescription>Ajoutez une ou plusieurs prestations à cette admission.</DialogDescription>
                 </DialogHeader>
+
+                <!-- Rappel explicite du workflow, pour que l'utilisateur comprenne ce qui va se passer -->
+                <div class="flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-xs text-accent-foreground">
+                    <ArrowRight class="w-3.5 h-3.5 shrink-0" />
+                    Une facture sera générée et émise automatiquement dès la création de cette commande.
+                </div>
+
                 <div class="space-y-4">
                     <Field>
                         <FieldLabel>Unité destination</FieldLabel>
@@ -882,9 +906,7 @@ onMounted(async () => {
                                     class="w-full justify-between font-normal"
                                     :class="!destinationUnitId && 'text-muted-foreground'"
                                 >
-                                    <span class="truncate">{{
-                                        selectedLabel(unitOptions, destinationUnitId, 'Unité')
-                                    }}</span>
+                                    <span class="truncate">{{ selectedLabel(unitOptions, destinationUnitId, 'Unité') }}</span>
                                     <ChevronsUpDown class="w-4 h-4 opacity-50 shrink-0" />
                                 </Button>
                             </PopoverTrigger>
@@ -893,21 +915,16 @@ onMounted(async () => {
                                 :model-value="destinationUnitId"
                                 searchable
                                 search-placeholder="Rechercher une unité..."
-                                @update:model-value="
-                                    (value) => (destinationUnitId = value as string)
-                                "
+                                @update:model-value="(value) => (destinationUnitId = value as string)"
                             />
                         </Popover>
                         <FieldError v-if="orderValidationErrors?.unit_id?.[0]">{{
                             orderValidationErrors.unit_id[0]
                         }}</FieldError>
                     </Field>
+
                     <div class="space-y-3">
-                        <div
-                            v-for="(item, index) in orderItems"
-                            :key="index"
-                            class="flex flex-col sm:flex-row gap-2 items-end"
-                        >
+                        <div v-for="(item, index) in orderItems" :key="index" class="flex flex-col sm:flex-row gap-2 items-end">
                             <Field class="flex-1 w-full">
                                 <FieldLabel>Prestation {{ index + 1 }}</FieldLabel>
                                 <Popover>
@@ -916,16 +933,10 @@ onMounted(async () => {
                                             variant="outline"
                                             type="button"
                                             class="w-full justify-between font-normal"
-                                            :class="
-                                                !item.prestationUnitId && 'text-muted-foreground'
-                                            "
+                                            :class="!item.prestationUnitId && 'text-muted-foreground'"
                                         >
                                             <span class="truncate">{{
-                                                selectedLabel(
-                                                    prestationUnitOptions,
-                                                    item.prestationUnitId,
-                                                    'Prestation',
-                                                )
+                                                selectedLabel(prestationUnitOptions, item.prestationUnitId, 'Prestation')
                                             }}</span>
                                             <ChevronsUpDown class="w-4 h-4 opacity-50 shrink-0" />
                                         </Button>
@@ -935,23 +946,12 @@ onMounted(async () => {
                                         :model-value="item.prestationUnitId"
                                         searchable
                                         search-placeholder="Rechercher une prestation..."
-                                        @update:model-value="
-                                            (value) => (item.prestationUnitId = value as string)
-                                        "
+                                        @update:model-value="(value) => (item.prestationUnitId = value as string)"
                                     />
                                 </Popover>
-                                <FieldError
-                                    v-if="
-                                        orderValidationErrors?.[
-                                            `items.${index}.prestation_unit_id`
-                                        ]?.[0]
-                                    "
-                                    >{{
-                                        orderValidationErrors[
-                                            `items.${index}.prestation_unit_id`
-                                        ]?.[0]
-                                    }}</FieldError
-                                >
+                                <FieldError v-if="orderValidationErrors?.[`items.${index}.prestation_unit_id`]?.[0]">{{
+                                    orderValidationErrors[`items.${index}.prestation_unit_id`]?.[0]
+                                }}</FieldError>
                             </Field>
                             <Button
                                 variant="ghost"
@@ -968,40 +968,32 @@ onMounted(async () => {
                         </Button>
                     </div>
                 </div>
+
                 <DialogFooter>
                     <Button variant="outline" @click="orderDialogOpen = false">Fermer</Button>
                     <Button :disabled="loading" @click="addOrder">
-                        {{ loading ? 'Création...' : 'Créer commande' }}
+                        {{ loading ? 'Création...' : 'Créer commande et facturer' }}
                     </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
 
-        <!-- Dialog : émission de facture -->
+        <!-- ===================== DIALOG : ÉMISSION DE FACTURE ===================== -->
         <Dialog v-model:open="billingDialogOpen">
             <DialogContent class="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Émettre facture</DialogTitle>
-                    <DialogDescription
-                        >Sélectionnez les éléments non encore facturés.</DialogDescription
-                    >
+                    <DialogDescription>Sélectionnez les éléments non encore facturés.</DialogDescription>
                 </DialogHeader>
+
                 <div class="space-y-4">
                     <Field>
                         <FieldLabel>Règlement prévu</FieldLabel>
                         <Popover>
                             <PopoverTrigger as-child>
-                                <Button
-                                    variant="outline"
-                                    type="button"
-                                    class="w-full justify-between font-normal"
-                                >
+                                <Button variant="outline" type="button" class="w-full justify-between font-normal">
                                     <span class="truncate">{{
-                                        selectedLabel(
-                                            insuranceSelectOptions,
-                                            selectedBillingInsuranceId,
-                                            'Sans assurance (patient seul)',
-                                        )
+                                        selectedLabel(insuranceSelectOptions, selectedBillingInsuranceId, 'Sans assurance (patient seul)')
                                     }}</span>
                                     <ChevronsUpDown class="w-4 h-4 opacity-50 shrink-0" />
                                 </Button>
@@ -1011,53 +1003,36 @@ onMounted(async () => {
                                 :model-value="selectedBillingInsuranceId"
                                 searchable
                                 search-placeholder="Rechercher une assurance..."
-                                @update:model-value="
-                                    (value) => (selectedBillingInsuranceId = value as string)
-                                "
+                                @update:model-value="(value) => (selectedBillingInsuranceId = value as string)"
                             />
                         </Popover>
                         <p class="text-xs text-muted-foreground">
-                            La part patient sera calculée sur la base du prix restant après la prise
-                            en charge de l’assurance choisie.
+                            La part patient sera calculée sur la base du prix restant après la prise en charge de l’assurance choisie.
                         </p>
                         <FieldError v-if="billingValidationErrors?.insurance_id?.[0]">{{
                             billingValidationErrors.insurance_id[0]
                         }}</FieldError>
                     </Field>
+
                     <FieldError
-                        v-if="
-                            billingValidationErrors?.order_item_ids?.[0] ||
-                            billingValidationErrors?.visit_id?.[0]
-                        "
+                        v-if="billingValidationErrors?.order_item_ids?.[0] || billingValidationErrors?.visit_id?.[0]"
                         class="block"
-                        >{{
-                            billingValidationErrors.order_item_ids?.[0] ??
-                            billingValidationErrors.visit_id?.[0]
-                        }}</FieldError
-                    >
+                    >{{
+                        billingValidationErrors.order_item_ids?.[0] ?? billingValidationErrors.visit_id?.[0]
+                    }}</FieldError>
+
                     <div
                         v-if="!billableOrderGroups.length"
                         class="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground"
                     >
                         Aucun élément non facturé pour cette admission.
                     </div>
-                    <div
-                        v-for="group in billableOrderGroups"
-                        :key="group.order.id"
-                        class="rounded-lg border p-3 space-y-2"
-                    >
+
+                    <div v-for="group in billableOrderGroups" :key="group.order.id" class="rounded-lg border p-3 space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <p class="text-sm font-semibold">{{ group.order.reference }}</p>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                @click="toggleOrderSelection(group.items)"
-                            >
-                                {{
-                                    isOrderFullySelected(group.items)
-                                        ? 'Tout désélectionner'
-                                        : 'Tout sélectionner'
-                                }}
+                            <Button variant="ghost" size="sm" @click="toggleOrderSelection(group.items)">
+                                {{ isOrderFullySelected(group.items) ? 'Tout désélectionner' : 'Tout sélectionner' }}
                             </Button>
                         </div>
                         <label
@@ -1066,45 +1041,38 @@ onMounted(async () => {
                             class="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted/50"
                         >
                             <Switch :model-value="selectedOrderItemIds.includes(item.id)" @update:model-value="toggleOrderItem(item.id)" />
-                            <span class="text-sm"
-                                >{{
-                                    orderItemLabel(item)
-                                }}
-                                · {{ orderItemUnitLabel(item) }}</span
-                            >
+                            <span class="text-sm">{{ orderItemLabel(item) }} · {{ orderItemUnitLabel(item) }}</span>
                         </label>
                     </div>
+
+                    <!-- Récapitulatif visible avant validation -->
+                    <div
+                        v-if="selectedItemsPreview.length"
+                        class="rounded-lg bg-accent px-3 py-2 text-sm text-accent-foreground flex items-center justify-between"
+                    >
+                        <span>{{ selectedItemsPreview.length }} élément(s) seront facturés</span>
+                    </div>
                 </div>
+
                 <DialogFooter>
                     <Button variant="outline" @click="billingDialogOpen = false">Fermer</Button>
-                    <Button
-                        :disabled="billingLoading || !selectedOrderItemIds.length"
-                        @click="billSelectedItems"
-                    >
+                    <Button :disabled="billingLoading || !selectedOrderItemIds.length" @click="billSelectedItems">
                         {{ billingLoading ? 'Émission...' : 'Confirmer l’émission' }}
                     </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
 
-        <!-- Dialog : annulation de facture -->
+        <!-- ===================== DIALOG : ANNULATION DE FACTURE ===================== -->
         <Dialog v-model:open="cancelDialogOpen">
             <DialogContent class="max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Annuler {{ billingToCancel?.reference }}</DialogTitle>
-                    <DialogDescription
-                        >Le motif est obligatoire. Les éléments redeviendront
-                        facturables.</DialogDescription
-                    >
+                    <DialogDescription>Le motif est obligatoire. Les éléments redeviendront facturables.</DialogDescription>
                 </DialogHeader>
                 <Field>
                     <FieldLabel>Motif</FieldLabel>
-                    <Textarea
-                        v-model="cancellationReason"
-                        maxlength="500"
-                        rows="4"
-                        placeholder="Motif de l’annulation"
-                    />
+                    <Textarea v-model="cancellationReason" maxlength="500" rows="4" placeholder="Motif de l’annulation" />
                     <FieldError v-if="cancelValidationErrors?.reason?.[0]">{{
                         cancelValidationErrors.reason[0]
                     }}</FieldError>
@@ -1122,63 +1090,53 @@ onMounted(async () => {
             </DialogContent>
         </Dialog>
 
-        <!-- Dialog : bordereau assurance -->
+        <!-- ===================== DIALOG : BORDEREAU ASSURANCE ===================== -->
         <Dialog v-model:open="insuranceDialogOpen">
             <DialogContent class="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Bordereau assurance {{ insuranceBilling?.reference }}</DialogTitle>
-                    <DialogDescription
-                        >Détail des montants pris en charge par l’assurance pour cette
-                        facture.</DialogDescription
-                    >
+                    <DialogDescription>Détail des montants pris en charge par l’assurance pour cette facture.</DialogDescription>
                 </DialogHeader>
                 <div class="space-y-3">
                     <div v-if="!insuranceDialogItems.length" class="text-sm text-muted-foreground">
                         Aucun élément couvert par une assurance sur cette facture.
                     </div>
-                    <table v-else class="w-full text-sm">
-                        <thead>
-                            <tr class="border-b text-left text-xs text-muted-foreground">
-                                <th class="py-2">Prestation</th>
-                                <th class="py-2 text-right">PU</th>
-                                <th class="py-2 text-right">PBR</th>
-                                <th class="py-2">Prise en charge</th>
-                                <th class="py-2 text-right">Part assurance</th>
-                                <th class="py-2 text-right">Part patient</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="item in insuranceDialogItems"
-                                :key="item.id"
-                                class="border-b last:border-0"
-                            >
-                                <td class="py-2">{{ itemLabel(item) }}</td>
-                                <td class="py-2 text-right">{{ item.unit_price.toFixed(2) }}</td>
-                                <td class="py-2 text-right">
-                                    {{ item.pbr !== null ? item.pbr.toFixed(2) : '—' }}
-                                </td>
-                                <td class="py-2">{{ coverageDisplay(item) }}</td>
-                                <td class="py-2 text-right">
-                                    {{ item.insurance_amount.toFixed(2) }}
-                                </td>
-                                <td class="py-2 text-right">
-                                    {{ item.patient_amount.toFixed(2) }}
-                                </td>
-                            </tr>
-                        </tbody>
-                        <tfoot>
-                            <tr class="font-semibold">
-                                <td class="py-2" colspan="4">Total</td>
-                                <td class="py-2 text-right">
-                                    {{ insuranceBilling?.insurance_amount.toFixed(2) }}
-                                </td>
-                                <td class="py-2 text-right">
-                                    {{ insuranceBilling?.patient_amount.toFixed(2) }}
-                                </td>
-                            </tr>
-                        </tfoot>
-                    </table>
+
+                    <!-- Version cartes (lisible sur mobile) au lieu d'un tableau HTML brut -->
+                    <div v-else class="space-y-2">
+                        <div
+                            v-for="item in insuranceDialogItems"
+                            :key="item.id"
+                            class="rounded-lg border p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"
+                        >
+                            <div class="col-span-2 sm:col-span-4">
+                                <span class="font-semibold text-sm">{{ itemLabel(item) }}</span>
+                            </div>
+                            <div>
+                                <span class="block text-muted-foreground">Prix unitaire</span>
+                                <span class="font-medium">{{ item.unit_price.toFixed(2) }} FCFA</span>
+                            </div>
+                            <div>
+                                <span class="block text-muted-foreground">Prise en charge</span>
+                                <span class="font-medium">{{ coverageDisplay(item) }}</span>
+                            </div>
+                            <div>
+                                <span class="block text-muted-foreground">Part assurance</span>
+                                <span class="font-medium text-emerald-700">{{ item.insurance_amount.toFixed(2) }} FCFA</span>
+                            </div>
+                            <div>
+                                <span class="block text-muted-foreground">Part patient</span>
+                                <span class="font-medium">{{ item.patient_amount.toFixed(2) }} FCFA</span>
+                            </div>
+                        </div>
+
+                        <div class="rounded-lg bg-accent px-3 py-2 flex items-center justify-between text-sm font-semibold text-accent-foreground">
+                            <span>Total</span>
+                            <span>
+                                Assurance {{ insuranceBilling?.insurance_amount.toFixed(2) }} FCFA · Patient {{ insuranceBilling?.patient_amount.toFixed(2) }} FCFA
+                            </span>
+                        </div>
+                    </div>
                 </div>
                 <DialogFooter>
                     <Button variant="outline" @click="insuranceDialogOpen = false">Fermer</Button>

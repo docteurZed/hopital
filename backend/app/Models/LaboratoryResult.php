@@ -34,4 +34,9 @@ class LaboratoryResult extends Model
     {
         return $this->hasMany(LaboratoryResultItem::class);
     }
+
+    public function revisions()
+    {
+        return $this->hasMany(LaboratoryResultRevision::class)->orderBy('recorded_at');
+    }
 }

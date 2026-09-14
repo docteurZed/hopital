@@ -18,9 +18,7 @@ const loading = ref(false)
 const meta = ref<PaginationMeta>({ current_page: 1, last_page: 1, per_page: 10, total: 0 })
 const stats = ref({ all: 0, draft: 0, issued: 0, paid: 0, cancelled: 0 })
 
-const generateDialogOpen = ref(false)
 const visitIdForBilling = ref('')
-const generating = ref(false)
 
 const STATUS_VARIANTS: Record<string, 'default' | 'outline' | 'destructive'> = { draft: 'outline', issued: 'outline', partially_paid: 'outline', paid: 'default', cancelled: 'destructive' }
 
@@ -48,26 +46,6 @@ function submitSearch() { fetchBills(1); fetchStats() }
 function clearSearch() { search.value = ''; fetchBills(1); fetchStats() }
 function filterByStatus(value: typeof status.value) { status.value = value; fetchBills(1) }
 
-function openGenerateDialog() {
-    visitIdForBilling.value = ''
-    generateDialogOpen.value = true
-}
-
-async function generateBilling() {
-    if (!visitIdForBilling.value) { toast.error('Indiquez l’admission concernée.'); return }
-    generating.value = true
-    try {
-        await BillingService.generateBill({ visit_id: Number(visitIdForBilling.value), context: 'unique' })
-        toast.success('Facture générée.')
-        generateDialogOpen.value = false
-        await Promise.all([fetchBills(1), fetchStats()])
-    } catch (error: any) {
-        toast.error(error?.message ?? 'Impossible de générer cette facture.')
-    } finally {
-        generating.value = false
-    }
-}
-
 async function issueBilling(id: number) {
     try {
         await BillingService.issueBill(id)
@@ -93,7 +71,6 @@ onMounted(() => { fetchBills(); fetchStats() })
     <AdminWrapper title="Facturation - Factures">
         <template #actions>
             <AdminListToolbar v-model:search="search" placeholder="Référence, patient..." @search="submitSearch" @clear="clearSearch" />
-            <Button v-if="auth.can(PermissionEnum.CREATE_BILLINGS)" class="gap-2" @click="openGenerateDialog"><Plus class="w-4 h-4" /> Générer une facture</Button>
         </template>
 
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
@@ -158,20 +135,6 @@ onMounted(() => { fetchBills(); fetchStats() })
         </div>
 
         <AdminServerPagination :total="meta.total" :current-page="meta.current_page" :last-page="meta.last_page" :per-page="meta.per_page" @page-change="(page) => fetchBills(page)" @per-page-change="(perPage) => fetchBills(1, perPage)" />
-
-        <Dialog v-model:open="generateDialogOpen">
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Générer une facture</DialogTitle>
-                    <DialogDescription>Regroupe tous les actes non facturés de l’admission en une facture.</DialogDescription>
-                </DialogHeader>
-                <Field><FieldLabel>ID Admission</FieldLabel><Input v-model="visitIdForBilling" placeholder="Ex: 12" /></Field>
-                <DialogFooter>
-                    <Button variant="outline" @click="generateDialogOpen = false">Annuler</Button>
-                    <Button :disabled="generating" @click="generateBilling">Générer</Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
     </AdminWrapper>
 </template>
 

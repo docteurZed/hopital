@@ -43,7 +43,7 @@ onMounted(async () => {
     <AdminWrapper title="Admissions">
         <template #actions>
             <AdminListToolbar :search="search" placeholder="Référence, patient, téléphone..."
-                action-label="Nouvelle admission" @update:search="onSearchInput" @search="submitSearch"
+                action-label="Nouvelle admission" :permission="PermissionEnum.CREATE_VISITS" @update:search="onSearchInput" @search="submitSearch"
                 @action="router.push({ name: 'admin.admission' })" />
         </template>
 

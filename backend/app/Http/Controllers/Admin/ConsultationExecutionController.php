@@ -47,6 +47,8 @@ class ConsultationExecutionController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
             'status' => ['nullable', 'string'],
+            'all' => ['nullable', 'boolean'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
         ]));
 
         return response()->json([

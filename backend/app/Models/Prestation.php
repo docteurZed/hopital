@@ -80,6 +80,11 @@ class Prestation extends Model
         return $this->hasMany(ExamParameter::class)->orderBy('sort_order');
     }
 
+    public function careCatalogProfile()
+    {
+        return $this->hasOne(CareCatalogProfile::class);
+    }
+
     public function hasAnyPrice(): bool
     {
         return $this->prestationUnits()->whereHas('prices')->exists();

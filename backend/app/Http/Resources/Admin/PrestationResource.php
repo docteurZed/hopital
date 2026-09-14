@@ -37,6 +37,13 @@ class PrestationResource extends JsonResource
                     ->all()
             ),
             'exam_parameters' => ExamParameterResource::collection($this->whenLoaded('examParameters')),
+            'care_profile' => $this->whenLoaded('careCatalogProfile', fn () => [
+                'category' => $this->careCatalogProfile?->category,
+                'default_duration_days' => $this->careCatalogProfile?->default_duration_days,
+                'default_frequency' => $this->careCatalogProfile?->default_frequency,
+                'default_schedule_times' => $this->careCatalogProfile?->default_schedule_times ?? [],
+                'default_instructions' => $this->careCatalogProfile?->default_instructions,
+            ]),
         ];
     }
 }

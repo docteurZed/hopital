@@ -67,6 +67,7 @@ class PrestationUnitPriceRequest extends FormRequest
                 'numeric',
                 'min:0'
             ],
+            'requires_prior_authorization' => ['sometimes', 'boolean'],
         ];
     }
 

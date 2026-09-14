@@ -10,6 +10,7 @@ class Hospitalization extends Model
     protected $fillable = [
         'visit_id',
         'order_item_id',
+        'hospital_bed_id',
         'responsible_doctor_id',
         'room',
         'bed',
@@ -36,6 +37,21 @@ class Hospitalization extends Model
     public function orderItem()
     {
         return $this->belongsTo(OrderItem::class);
+    }
+
+    public function hospitalBed()
+    {
+        return $this->belongsTo(HospitalBed::class);
+    }
+
+    public function bedAssignments()
+    {
+        return $this->hasMany(HospitalBedAssignment::class)->orderBy('assigned_at');
+    }
+
+    public function activeBedAssignment()
+    {
+        return $this->hasOne(HospitalBedAssignment::class)->whereNull('released_at');
     }
 
     public function responsibleDoctor()

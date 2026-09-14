@@ -13,7 +13,16 @@ class OrderStoreRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return (bool) $this->user()?->can(PermissionEnum::CREATE_VISITS->value);
+        if (!$this->user()) return false;
+
+        return $this->user()->can(match ($this->input('type')) {
+            OrderTypeEnum::CONSULTATION->value => PermissionEnum::CREATE_CONSULTATIONS->value,
+            OrderTypeEnum::LAB->value => PermissionEnum::CREATE_LABORATORY->value,
+            OrderTypeEnum::IMAGING->value => PermissionEnum::CREATE_IMAGING->value,
+            OrderTypeEnum::CARE->value => PermissionEnum::CREATE_CARE->value,
+            OrderTypeEnum::HOSPITALIZATION->value => PermissionEnum::MANAGE_HOSPITALIZATIONS->value,
+            default => PermissionEnum::CREATE_VISITS->value,
+        });
     }
 
     /**

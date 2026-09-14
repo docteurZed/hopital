@@ -14,16 +14,23 @@ const router = useRouter()
 
 const {
     updatePrestation,
-    validationErrors
+    validationErrors,
 } = usePrestations()
 
 const prestationId = Number(route.params.id)
 const prestation = ref<any | null>(null)
 const submitting = ref(false)
-const loading = ref(false)
+const loading = ref(true)
 
 async function loadPrestation() {
     loading.value = true
+
+    if (!Number.isInteger(prestationId) || prestationId <= 0) {
+        toast.error('Prestation introuvable.')
+        router.push({ name: 'admin.prestations' })
+        return
+    }
+
     try {
         const data = await PrestationsService.getById(prestationId)
 
@@ -65,7 +72,7 @@ async function submit(payload: any) {
 
         <div v-if="loading" class="rounded-xl border p-6 text-sm text-muted-foreground">Chargement...</div>
 
-        <PrestationFormWizard v-else mode="edit" :validation-errors="validationErrors" :initial-values="prestation"
+        <PrestationFormWizard v-else-if="prestation" mode="edit" :validation-errors="validationErrors" :initial-values="prestation"
             :submitting="submitting" @submit="submit" />
     </AdminWrapper>
 </template>

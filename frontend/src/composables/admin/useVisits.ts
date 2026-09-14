@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import type { OpenVisitPayload, PaginationMeta, PatientContext, VisitDto, VisitListQuery, Visits } from '@/types'
 import { VisitsService } from '@/services'
+import { toast } from 'vue-sonner'
 
 export function useVisits() {
 	const visits = ref<Visits[]>([])
@@ -126,10 +127,12 @@ export function useVisits() {
 			const updated = await VisitsService.close(id)
 			const index = visits.value.findIndex((visit) => visit.id === id)
 			if (index !== -1) visits.value[index] = updated
+			toast.success('Visite clôturée.')
 			return updated
 		} catch (e: any) {
-			error.value = 'Erreur lors de la clôture de la visite'
-			throw e
+			const message = e?.message ?? 'Erreur lors de la clôture de la visite'
+			error.value = message
+			toast.error(message)
 		}
 	}
 
@@ -140,10 +143,12 @@ export function useVisits() {
 			const updated = await VisitsService.cancel(id)
 			const index = visits.value.findIndex((visit) => visit.id === id)
 			if (index !== -1) visits.value[index] = updated
+			toast.success('Visite annulée.')
 			return updated
 		} catch (e: any) {
-			error.value = "Erreur lors de l'annulation de la visite"
-			throw e
+			const message = e?.message ?? "Erreur lors de l'annulation de la visite"
+			error.value = message
+			toast.error(message)
 		}
 	}
 

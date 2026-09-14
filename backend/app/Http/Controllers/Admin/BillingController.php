@@ -12,12 +12,16 @@ use App\Http\Resources\Admin\PaymentResource;
 use App\Models\Billing;
 use App\Models\Visit;
 use App\Services\Admin\BillingService;
+use App\Services\Admin\UnitAccessService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class BillingController extends Controller
 {
-    public function __construct(private readonly BillingService $billingService) {}
+    public function __construct(
+        private readonly BillingService $billingService,
+        private readonly UnitAccessService $unitAccess,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -31,7 +35,7 @@ class BillingController extends Controller
             'search' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $paginator = $this->billingService->paginate($filters);
+        $paginator = $this->billingService->paginate($filters, $request->user());
 
         return response()->json([
             'status' => true,
@@ -56,13 +60,15 @@ class BillingController extends Controller
 
         return response()->json([
             'status' => true,
-            'data' => $this->billingService->stats($filters),
+            'data' => $this->billingService->stats($filters, $request->user()),
         ]);
     }
 
     public function show(Request $request, Billing $billing): JsonResponse
     {
         $this->ensurePermission($request, PermissionEnum::VIEW_BILLINGS->value);
+        $this->ensureBillingAccess($request, $billing);
+        $this->ensureVisitAccess($request, $billing->visit);
 
         $data = $this->billingService->find($billing->id);
 
@@ -76,6 +82,7 @@ class BillingController extends Controller
     public function store(BillingGenerateRequest $request): JsonResponse
     {
         $visit = Visit::query()->findOrFail((int) $request->validated('visit_id'));
+        $this->ensureVisitAccess($request, $visit);
 
         $billing = $this->billingService->generateFromVisit($visit, $request->user(), $request->validated());
 
@@ -89,12 +96,14 @@ class BillingController extends Controller
     public function issue(Request $request, Billing $billing): JsonResponse
     {
         $this->ensurePermission($request, PermissionEnum::CREATE_BILLINGS->value);
+        $this->ensureBillingAccess($request, $billing);
+        $this->ensureVisitAccess($request, $billing->visit);
 
         if (($billing->status?->value ?? $billing->status) === BillingDocumentStatusEnum::CANCELLED->value) {
             abort(422, 'Impossible d emettre une facture annulee.');
         }
 
-        $issued = $this->billingService->issue($billing);
+        $issued = $this->billingService->issue($billing, $request->user());
 
         return response()->json([
             'status' => true,
@@ -106,6 +115,8 @@ class BillingController extends Controller
     public function cancel(Request $request, Billing $billing): JsonResponse
     {
         $this->ensurePermission($request, PermissionEnum::CANCEL_BILLINGS->value);
+        $this->ensureBillingAccess($request, $billing);
+        $this->ensureVisitAccess($request, $billing->visit);
         $data = $request->validate([
             'reason' => ['required', 'string', 'max:500'],
         ]);
@@ -121,6 +132,8 @@ class BillingController extends Controller
 
     public function recordPayment(PaymentStoreRequest $request, Billing $billing): JsonResponse
     {
+        $this->ensureBillingAccess($request, $billing);
+        $this->ensureVisitAccess($request, $billing->visit);
         $result = $this->billingService->recordPayment($billing, $request->user(), $request->validated());
 
         return response()->json([
@@ -148,7 +161,7 @@ class BillingController extends Controller
             'search' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $paginator = $this->billingService->paymentHistory($filters);
+        $paginator = $this->billingService->paymentHistory($filters, $request->user());
 
         return response()->json([
             'status' => true,
@@ -167,6 +180,19 @@ class BillingController extends Controller
     {
         if (!$request->user() || !$request->user()->can($permission)) {
             abort(403, 'Vous n\'etes pas autorise a effectuer cette action.');
+        }
+    }
+
+    private function ensureVisitAccess(Request $request, Visit $visit): void
+    {
+        abort_unless($request->user() && $this->unitAccess->canAccessVisit($request->user(), $visit), 403);
+    }
+
+    private function ensureBillingAccess(Request $request, Billing $billing): void
+    {
+        $user = $request->user();
+        if (!$user || !$this->billingService->canAccess($billing, $user)) {
+            abort(403, 'Vous n\'êtes pas autorisé à accéder à cette facture.');
         }
     }
 }

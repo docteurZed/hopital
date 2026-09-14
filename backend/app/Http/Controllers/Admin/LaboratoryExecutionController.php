@@ -29,9 +29,10 @@ class LaboratoryExecutionController extends Controller
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
             'visit_id' => ['nullable', 'integer', 'exists:visits,id'],
             'status' => ['nullable', 'string'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
         ]);
 
-        $paginator = $this->service->listLaboratorySpecimens($filters);
+        $paginator = $this->service->listLaboratorySpecimens($filters, $request->user());
 
         return response()->json([
             'status' => true,
@@ -78,9 +79,12 @@ class LaboratoryExecutionController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
             'visit_id' => ['nullable', 'integer', 'exists:visits,id'],
+            'status' => ['nullable', 'string', 'in:pending,validated'],
+            'search' => ['nullable', 'string', 'max:255'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
         ]);
 
-        $paginator = $this->service->listLaboratoryResults($filters);
+        $paginator = $this->service->listLaboratoryResults($filters, $request->user());
 
         return response()->json([
             'status' => true,
@@ -115,7 +119,7 @@ class LaboratoryExecutionController extends Controller
 
     public function upsertResult(LaboratoryResultUpsertRequest $request, OrderItem $orderItem): JsonResponse
     {
-        $result = $this->service->upsertLaboratoryResult($orderItem, $request->validated());
+        $result = $this->service->upsertLaboratoryResult($orderItem, $request->validated(), $request->user());
 
         return response()->json([
             'status' => true,

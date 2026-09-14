@@ -36,6 +36,7 @@ class AdmissionController extends Controller
             'data' => [
                 'patient' => new PatientResource($data['patient']),
                 'active_visit' => $data['active_visit'] ? new VisitResource($data['active_visit']) : null,
+                'open_episodes' => $data['open_episodes'],
             ],
         ]);
     }

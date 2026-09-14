@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Field, FieldLabel, Input, Switch, Textarea } from '@/components'
+import { Badge, Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Field, FieldError, FieldLabel, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from '@/components'
 import { AdminWrapper } from '../components'
 import { CareService, ClinicalQueueService } from '@/services'
 import { ArrowLeft, AlertTriangle, Ban, Check } from 'lucide-vue-next'
@@ -13,14 +13,15 @@ const orderItemId = computed(() => Number(route.params.orderItemId))
 const loading = ref(true)
 const saving = ref(false)
 const entry = ref<any>(null)
-const details = ref('')
-const dose = ref('')
 const hasIncident = ref(false)
 const incidentNotes = ref('')
+const clinicalValues = ref<Record<number, any>>({})
 const cancelDialogOpen = ref(false)
 const cancelReason = ref('')
 const patient = computed(() => entry.value?.order?.visit?.patient)
 const care = computed(() => entry.value?.care_execution)
+const careTemplate = computed(() => care.value?.clinical_form_template ?? null)
+const carePlan = computed(() => care.value?.care_plan ?? null)
 const isTerminal = computed(() => care.value?.status === 'completed' || care.value?.status === 'cancelled')
 
 const STATUS_LABELS: Record<string, string> = { planned: 'Planifié', started: 'En cours', completed: 'Terminé', cancelled: 'Annulé' }
@@ -35,10 +36,9 @@ async function loadCare() {
             item = await ClinicalQueueService.getItem('care', orderItemId.value)
         }
         entry.value = item
-        details.value = item.care_execution?.details ?? ''
-        dose.value = item.care_execution?.dose ?? ''
         hasIncident.value = item.care_execution?.has_incident ?? false
         incidentNotes.value = item.care_execution?.incident_notes ?? ''
+        clinicalValues.value = Object.fromEntries((item.care_execution?.clinical_values ?? []).map((value: any) => [value.field_id, value.value]))
     } catch {
         toast.error('Impossible de charger cet acte de soin.')
         router.push({ name: 'admin.clinical.care.queue' })
@@ -48,10 +48,11 @@ async function loadCare() {
 }
 
 async function complete() {
+    if (!validateClinicalFields()) return
     if (hasIncident.value && !incidentNotes.value.trim()) { toast.error('Décrivez l’incident survenu.'); return }
     saving.value = true
     try {
-        await CareService.complete(orderItemId.value, { dose: dose.value || null, details: details.value || null, has_incident: hasIncident.value, incident_notes: hasIncident.value ? incidentNotes.value : null })
+        await CareService.complete(orderItemId.value, { clinical_values: clinicalPayload(), has_incident: hasIncident.value, incident_notes: hasIncident.value ? incidentNotes.value : null })
         toast.success('Soin terminé.')
         router.push({ name: 'admin.clinical.care.queue' })
     } catch (error: any) {
@@ -59,6 +60,42 @@ async function complete() {
     } finally {
         saving.value = false
     }
+}
+
+async function saveProgress() {
+    if (!validateClinicalFields()) return
+    if (hasIncident.value && !incidentNotes.value.trim()) { toast.error('Décrivez l’incident survenu.'); return }
+    saving.value = true
+    try {
+        await CareService.save(orderItemId.value, {
+            status: care.value?.status ?? 'started',
+            clinical_values: clinicalPayload(),
+            has_incident: hasIncident.value,
+            incident_notes: hasIncident.value ? incidentNotes.value : null,
+        })
+        toast.success('Soin enregistré sans être terminé.')
+        await loadCare()
+    } catch (error: any) { toast.error(error?.message ?? 'Impossible d’enregistrer le soin.') }
+    finally { saving.value = false }
+}
+
+function clinicalPayload() {
+    return Object.entries(clinicalValues.value).map(([fieldId, value]) => ({ field_id: Number(fieldId), value }))
+}
+
+function fieldInputType(fieldType: string) {
+    return ({ integer: 'number', decimal: 'number', date: 'date', time: 'time' } as Record<string, string>)[fieldType] ?? 'text'
+}
+
+function toggleMultipleValue(fieldId: number, option: string, checked: boolean) {
+    const current = Array.isArray(clinicalValues.value[fieldId]) ? [...clinicalValues.value[fieldId] as string[]] : []
+    clinicalValues.value[fieldId] = checked ? Array.from(new Set([...current, option])) : current.filter((value) => value !== option)
+}
+
+function validateClinicalFields() {
+    const missing = (careTemplate.value?.sections ?? []).flatMap((section: any) => section.fields ?? []).filter((field: any) => field.is_required && (clinicalValues.value[field.id] === undefined || clinicalValues.value[field.id] === null || clinicalValues.value[field.id] === '' || (Array.isArray(clinicalValues.value[field.id]) && !(clinicalValues.value[field.id] as unknown[]).length)))
+    if (missing.length) { toast.error(`Renseignez le champ obligatoire : ${missing[0].label}`); return false }
+    return true
 }
 
 async function confirmCancel() {
@@ -112,13 +149,31 @@ onMounted(loadCare)
                     </div>
                 </aside>
                 <main class="rounded-2xl border bg-card p-6 space-y-5">
-                    <div><h2 class="text-base font-semibold">Exécution du soin</h2><p class="text-sm text-muted-foreground">Documentez l’acte réalisé, la dose administrée et tout incident éventuel.</p></div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Field><FieldLabel>Dose / quantité administrée</FieldLabel><Input v-model="dose" :disabled="isTerminal" placeholder="Ex: 1 ampoule, 500 mg..." /></Field>
-                    </div>
-
-                    <Field><FieldLabel>Soins réalisés / observations</FieldLabel><Textarea v-model="details" :disabled="isTerminal" rows="8" placeholder="Acte effectué, produit utilisé, observations..." /></Field>
+                    <section v-if="carePlan" class="rounded-lg border border-primary/20 bg-primary/5 p-4 space-y-3">
+                        <div><h2 class="text-sm font-semibold">Prescription du soin</h2><p class="text-xs text-muted-foreground">{{ carePlan.medication_name ?? carePlan.medication?.name ?? 'Médicament non renseigné' }}<span v-if="carePlan.medication_source"> · {{ carePlan.medication_source === 'patient' ? 'Apporté par le patient' : 'Fourni par le centre' }}</span></p></div>
+                        <div class="grid gap-3 text-sm sm:grid-cols-2"><div><span class="text-muted-foreground">Posologie</span><p class="font-medium">{{ carePlan.frequency ?? '—' }}</p></div><div><span class="text-muted-foreground">Occurrences</span><p class="font-medium">{{ carePlan.occurrences?.map((occurrence: any) => occurrence.time_label).filter(Boolean).join(' · ') || '—' }}</p></div></div>
+                        <p v-if="carePlan.instructions" class="text-sm whitespace-pre-line">{{ carePlan.instructions }}</p>
+                    </section>
+                    <section v-if="careTemplate" class="rounded-lg border bg-muted/30 p-4 space-y-3">
+                        <div>
+                            <h2 class="text-sm font-semibold">{{ careTemplate.name }}</h2>
+                            <p v-if="careTemplate.description" class="text-sm text-muted-foreground">{{ careTemplate.description }}</p>
+                        </div>
+                        <div v-for="section in careTemplate.sections" :key="section.id" class="space-y-3 border-t pt-4">
+                            <div><h3 class="text-sm font-semibold">{{ section.label }}</h3><p v-if="section.description" class="text-xs text-muted-foreground">{{ section.description }}</p></div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <Field v-for="field in section.fields" :key="field.id" :class="field.field_type === 'long_text' ? 'md:col-span-2' : ''">
+                                    <FieldLabel>{{ field.label }}<span v-if="field.is_required" class="text-destructive"> *</span><span v-if="field.unit" class="text-muted-foreground"> ({{ field.unit }})</span></FieldLabel>
+                                    <Textarea v-if="field.field_type === 'long_text'" v-model="clinicalValues[field.id]" :disabled="isTerminal" rows="4" />
+                                    <Switch v-else-if="field.field_type === 'boolean'" v-model="clinicalValues[field.id]" :disabled="isTerminal" />
+                                    <Select v-else-if="field.field_type === 'single_choice'" v-model="clinicalValues[field.id]" :disabled="isTerminal"><SelectTrigger><SelectValue placeholder="Choisir..." /></SelectTrigger><SelectContent><SelectItem v-for="option in field.options ?? []" :key="option" :value="option">{{ option }}</SelectItem></SelectContent></Select>
+                                    <div v-else-if="field.field_type === 'multiple_choice'" class="space-y-2 rounded-lg border p-3"><label v-for="option in field.options ?? []" :key="option" class="flex items-center gap-2 text-sm"><Checkbox :checked="Array.isArray(clinicalValues[field.id]) && clinicalValues[field.id].includes(option)" :disabled="isTerminal" @update:checked="(checked: boolean) => toggleMultipleValue(field.id, option, checked)" />{{ option }}</label></div>
+                                    <Input v-else v-model="clinicalValues[field.id]" :disabled="isTerminal" :type="fieldInputType(field.field_type)" />
+                                </Field>
+                            </div>
+                        </div>
+                    </section>
+                    <div v-else class="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">Aucun template de soin n’est publié pour cette unité.</div>
 
                     <div class="rounded-lg border p-4 space-y-3" :class="hasIncident ? 'border-destructive/50 bg-destructive/5' : ''">
                         <label class="flex items-center gap-3 text-sm font-medium"><Switch v-model="hasIncident" :disabled="isTerminal" /> <AlertTriangle v-if="hasIncident" class="w-4 h-4 text-destructive" /> Un incident est survenu pendant ce soin</label>
@@ -127,7 +182,7 @@ onMounted(loadCare)
 
                     <div v-if="!isTerminal" class="border-t pt-5 flex justify-between gap-2">
                         <Button variant="destructive" :disabled="saving" @click="cancelDialogOpen = true"><Ban class="mr-2 w-4 h-4" /> Annuler le soin</Button>
-                        <Button :disabled="saving" @click="complete"><Check class="mr-2 w-4 h-4" /> Terminer le soin</Button>
+                        <div class="flex gap-2"><Button variant="outline" :disabled="saving" @click="saveProgress">Enregistrer</Button><Button :disabled="saving" @click="complete"><Check class="mr-2 w-4 h-4" /> Terminer le soin</Button></div>
                     </div>
                 </main>
             </div>

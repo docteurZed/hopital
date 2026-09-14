@@ -25,6 +25,7 @@ class PrestationUnitController extends Controller
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
             'search' => ['nullable', 'string', 'max:255'],
             'unit_id' => ['nullable', 'integer', 'exists:units,id'],
+            'module_type' => ['nullable', 'string', 'max:50'],
             'priced_only' => ['nullable', Rule::in([0, 1, '0', '1', true, false, 'true', 'false'])],
         ]);
         $filters['priced_only'] = filter_var($filters['priced_only'] ?? false, FILTER_VALIDATE_BOOLEAN);

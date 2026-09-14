@@ -4,6 +4,15 @@ export interface ImagingReportRecord {
 	validated_by: number | null
 	validated_at: string | null
 	report: string | null
+	conclusion: string | null
+	items?: Array<{
+		id: number
+		parameter_id: number | null
+		parameter_key: string
+		parameter_label: string
+		value: string | null
+		unit: string | null
+	}>
 	attachments: string[] | null
 	validator?: { id: number; full_name?: string | null } | null
 	order_item?: {

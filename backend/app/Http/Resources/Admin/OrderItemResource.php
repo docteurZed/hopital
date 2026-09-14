@@ -15,6 +15,7 @@ class OrderItemResource extends JsonResource
         return [
             'id' => $this->id,
             'order_id' => $this->order_id,
+            'encounter_id' => $this->encounter_id,
             'prestation_unit_id' => $this->prestation_unit_id,
             'prescription_item_id' => $this->prescription_item_id,
             'workflow_status' => $this->workflow_status?->value ?? $this->workflow_status,
@@ -22,13 +23,31 @@ class OrderItemResource extends JsonResource
             'performed_by' => $this->performed_by,
             'performed_at' => $this->performed_at,
             'cancelled_at' => $this->cancelled_at,
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
             'notes' => $this->notes,
-            'consultation' => $this->whenLoaded('consultation', fn () => new ConsultationResourceV2($this->consultation)),
+            'consultation' => $this->whenLoaded('consultation', fn () => new ConsultationResourceV2(
+                $this->consultation,
+                $this->consultation->getAttribute('abnormal_flags') ?? [],
+            )),
             'care_execution' => $this->whenLoaded('careExecution', fn () => new CareExecutionResource($this->careExecution)),
             'imaging_report' => $this->whenLoaded('imagingReport', fn () => new ImagingReportResource($this->imagingReport)),
             'laboratory_result' => $this->whenLoaded('laboratoryResult', fn () => new LaboratoryResultResource($this->laboratoryResult)),
+            'laboratory_specimens' => $this->whenLoaded('laboratorySpecimens', fn () => $this->laboratorySpecimens->sortByDesc('id')->values()->map(fn ($specimen) => [
+                'id' => $specimen->id,
+                'reference' => $specimen->reference,
+                'type' => $specimen->type,
+                'container' => $specimen->container,
+                'status' => $specimen->status?->value ?? $specimen->status,
+            ])),
             'hospitalization' => $this->whenLoaded('hospitalization', fn () => [
                 'id' => $this->hospitalization?->id, 'room' => $this->hospitalization?->room, 'bed' => $this->hospitalization?->bed,
+                    'hospital_bed_id' => $this->hospitalization?->hospital_bed_id,
+                    'hospital_bed' => $this->hospitalization?->relationLoaded('hospitalBed') ? [
+                        'id' => $this->hospitalization?->hospitalBed?->id,
+                        'code' => $this->hospitalization?->hospitalBed?->code,
+                        'room' => $this->hospitalization?->hospitalBed?->room?->code,
+                    ] : null,
                 'status' => $this->hospitalization?->status?->value ?? $this->hospitalization?->status,
                 'notes' => $this->hospitalization?->notes, 'admitted_at' => $this->hospitalization?->admitted_at,
                 'discharged_at' => $this->hospitalization?->discharged_at,
@@ -47,6 +66,15 @@ class OrderItemResource extends JsonResource
                     'exam_parameters' => $this->prestationUnit?->prestation?->relationLoaded('examParameters')
                         ? ExamParameterResource::collection($this->prestationUnit->prestation->examParameters)
                         : [],
+                    'care_catalog_profile' => $this->prestationUnit?->prestation?->relationLoaded('careCatalogProfile')
+                        ? [
+                            'category' => $this->prestationUnit->prestation->careCatalogProfile?->category,
+                            'default_duration_days' => $this->prestationUnit->prestation->careCatalogProfile?->default_duration_days,
+                            'default_frequency' => $this->prestationUnit->prestation->careCatalogProfile?->default_frequency,
+                            'default_schedule_times' => $this->prestationUnit->prestation->careCatalogProfile?->default_schedule_times ?? [],
+                            'default_instructions' => $this->prestationUnit->prestation->careCatalogProfile?->default_instructions,
+                        ]
+                        : null,
                 ],
                 'unit' => [
                     'id' => $this->prestationUnit?->unit?->id,
@@ -74,6 +102,8 @@ class OrderItemResource extends JsonResource
                 'id' => $this->order?->id,
                 'reference' => $this->order?->reference,
                 'priority' => $this->order?->priority?->value ?? $this->order?->priority,
+                'created_at' => $this->order?->created_at,
+                'updated_at' => $this->order?->updated_at,
                 'unit' => $this->order?->relationLoaded('unit') ? [
                     'id' => $this->order->unit?->id,
                     'name' => $this->order->unit?->name,

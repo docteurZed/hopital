@@ -29,7 +29,7 @@ class PharmacyExecutionController extends Controller
             'visit_id' => ['nullable', 'integer', 'exists:visits,id'],
         ]);
 
-        $paginator = $this->service->prescriptions($filters);
+        $paginator = $this->service->prescriptions($filters, $request->user());
 
         return response()->json([
             'status' => true,
@@ -65,7 +65,7 @@ class PharmacyExecutionController extends Controller
             'visit_id' => ['nullable', 'integer', 'exists:visits,id'],
         ]);
 
-        $paginator = $this->service->dispensations($filters);
+        $paginator = $this->service->dispensations($filters, $request->user());
 
         return response()->json([
             'status' => true,
@@ -103,7 +103,7 @@ class PharmacyExecutionController extends Controller
             'low_stock' => ['nullable', 'boolean'],
         ]);
 
-        $paginator = $this->service->stocks($filters);
+        $paginator = $this->service->stocks($filters, $request->user());
 
         return response()->json([
             'status' => true,
@@ -120,7 +120,7 @@ class PharmacyExecutionController extends Controller
 
     public function storeStock(PharmacyStockStoreRequest $request): JsonResponse
     {
-        $stock = $this->service->createStock($request->validated());
+        $stock = $this->service->createStock($request->validated(), $request->user());
 
         return response()->json([
             'status' => true,
@@ -131,7 +131,7 @@ class PharmacyExecutionController extends Controller
 
     public function updateStock(PharmacyStockUpdateRequest $request, PharmacyStock $stock): JsonResponse
     {
-        $stock = $this->service->updateStock($stock, $request->validated());
+        $stock = $this->service->updateStock($stock, $request->validated(), $request->user());
 
         return response()->json([
             'status' => true,

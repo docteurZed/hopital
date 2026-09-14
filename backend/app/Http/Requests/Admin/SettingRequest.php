@@ -32,8 +32,16 @@ class SettingRequest extends FormRequest
      */
     public function rules(): array
     {
+        $setting = $this->route('setting');
+        $rules = match ($setting?->type) {
+            'boolean' => ['required', 'boolean'],
+            'integer' => ['required', 'integer', 'min:0'],
+            'json' => ['required', 'json'],
+            default => ['nullable', 'string', 'max:5000'],
+        };
+
         return [
-            'value' => ['required', 'string', 'max:255'],
+            'value' => $rules,
         ];
     }
 

@@ -69,6 +69,7 @@ enum PermissionEnum: string
 
     case MANAGE_CASH_SESSIONS = 'gérer sa caisse';
     case RECEIVE_CASH_REMITTANCES = 'réceptionner les versements de caisse';
+    case VIEW_ACCOUNTING = 'voir la comptabilité centrale';
 
     case VIEW_LABORATORY = 'voir le laboratoire';
     case CREATE_LABORATORY = 'saisir les analyses';
@@ -335,6 +336,13 @@ enum PermissionEnum: string
                 RoleEnum::SUPER_ADMINISTRATEUR,
                 RoleEnum::ADMINISTRATEUR,
                 RoleEnum::COMPTABLE,
+            ],
+
+            self::VIEW_ACCOUNTING => [
+                RoleEnum::SUPER_ADMINISTRATEUR,
+                RoleEnum::ADMINISTRATEUR,
+                RoleEnum::COMPTABLE,
+                RoleEnum::DIRECTION,
             ],
 
             // Laboratoire : le prelevement/la saisie peuvent etre faits par tout le personnel de

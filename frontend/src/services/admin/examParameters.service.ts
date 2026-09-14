@@ -18,11 +18,11 @@ export interface ExamParameter {
 export interface ExamParameterRange {
     id?: number
     gender: 'male' | 'female' | 'both'
-    min_age_days?: number
-    max_age_days?: number
-    reference_min?: number
-    reference_max?: number
-    reference_text?: string
+    min_age_days?: number | null
+    max_age_days?: number | null
+    reference_min?: number | null
+    reference_max?: number | null
+    reference_text?: string | null
 }
 
 export type ExamParameterPayload = Omit<ExamParameter, 'id'> & { ranges?: ExamParameterRange[] }

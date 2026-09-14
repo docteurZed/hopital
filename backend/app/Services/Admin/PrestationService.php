@@ -4,6 +4,7 @@ namespace App\Services\Admin;
 
 use App\Enums\ModuleTypeEnum;
 use App\Enums\PrestationTypeEnum;
+use App\Models\CareCatalogProfile;
 use App\Models\Prestation;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +71,8 @@ class PrestationService
     {
         return DB::transaction(function () use ($data) {
             $unitIds = $data['unit_ids'] ?? [];
-            unset($data['unit_ids']);
+            $careProfile = $data['care_profile'] ?? null;
+            unset($data['unit_ids'], $data['care_profile']);
             $data['module_type'] = $this->moduleTypeFor($data['type'] ?? null);
 
             $prestation = Prestation::create($data);
@@ -79,7 +81,9 @@ class PrestationService
                 $prestation->units()->sync($unitIds);
             }
 
-            return $prestation->fresh(['units']);
+            $this->syncCareCatalogProfile($prestation, $careProfile);
+
+            return $prestation->fresh(['units', 'careCatalogProfile']);
         });
     }
 
@@ -87,7 +91,8 @@ class PrestationService
     {
         return DB::transaction(function () use ($data, $prestation) {
             $unitIds = $data['unit_ids'] ?? [];
-            unset($data['unit_ids']);
+            $careProfile = $data['care_profile'] ?? null;
+            unset($data['unit_ids'], $data['care_profile']);
             if (array_key_exists('type', $data)) {
                 $data['module_type'] = $this->moduleTypeFor($data['type']);
             }
@@ -101,8 +106,9 @@ class PrestationService
             }
 
             $this->syncActivationStatus($prestation);
+            $this->syncCareCatalogProfile($prestation, $careProfile);
 
-            return $prestation->fresh(['units']);
+            return $prestation->fresh(['units', 'careCatalogProfile']);
         });
     }
 
@@ -141,5 +147,17 @@ class PrestationService
             PrestationTypeEnum::HOSPITALISATION->value => ModuleTypeEnum::HOSPITALIZATION->value,
             default => ModuleTypeEnum::NONE->value,
         };
+    }
+
+    private function syncCareCatalogProfile(Prestation $prestation, ?array $profile): void
+    {
+        if ($prestation->type !== PrestationTypeEnum::SOIN || $profile === null) {
+            return;
+        }
+
+        CareCatalogProfile::query()->updateOrCreate(
+            ['prestation_id' => $prestation->id],
+            $profile,
+        );
     }
 }

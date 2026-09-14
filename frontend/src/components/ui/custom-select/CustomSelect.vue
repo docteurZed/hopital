@@ -25,16 +25,19 @@ const props = withDefaults(
         modelValue: string | number | (string | number)[]
         multiple?: boolean
         searchable?: boolean
+        remoteSearch?: boolean
         searchPlaceholder?: string
     }>(),
     {
         searchable: false,
         searchPlaceholder: 'Rechercher...'
+        , remoteSearch: false
     }
 )
 
 const emit = defineEmits<{
     (e: 'update:modelValue', value: any): void
+    (e: 'search', value: string): void
 }>()
 
 const search = ref('')
@@ -133,6 +136,10 @@ watch(
         search.value = ''
     }
 )
+
+watch(search, (value) => {
+    if (props.remoteSearch) emit('search', value)
+})
 </script>
 
 <template>

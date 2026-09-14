@@ -11,6 +11,8 @@ class Billing extends Model
     protected $fillable = [
         'visit_id',
         'insurance_id',
+        'insurance_authorization_id',
+        'insurance_benefit_period_id',
         'reference',
         'status',
         'total_amount',

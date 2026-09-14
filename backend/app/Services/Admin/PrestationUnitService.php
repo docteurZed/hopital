@@ -33,6 +33,10 @@ class PrestationUnitService
             $query->where('unit_id', (int) $filters['unit_id']);
         }
 
+        if (!empty($filters['module_type'])) {
+            $query->whereHas('prestation', fn ($prestation) => $prestation->where('module_type', $filters['module_type']));
+        }
+
         // N'expose que les prestations facturables (au moins un tarif configuré), ex: pour
         // la création de commandes qui seront facturées.
         if (!empty($filters['priced_only'])) {

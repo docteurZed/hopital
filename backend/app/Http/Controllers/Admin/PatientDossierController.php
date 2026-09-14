@@ -10,17 +10,22 @@ use App\Http\Resources\Admin\LaboratoryResultResource;
 use App\Http\Resources\Admin\PrescriptionResourceV2;
 use App\Models\Patient;
 use App\Services\Admin\PatientDossierService;
+use App\Services\Admin\UnitAccessService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class PatientDossierController extends Controller
 {
-    public function __construct(private readonly PatientDossierService $service) {}
+    public function __construct(
+        private readonly PatientDossierService $service,
+        private readonly UnitAccessService $unitAccess,
+    ) {}
 
     public function summary(Request $request, Patient $patient): JsonResponse
     {
         $this->ensurePermission($request, PermissionEnum::VIEW_PATIENTS->value);
+        $this->ensureCareAccess($request, $patient);
 
         return response()->json([
             'status' => true,
@@ -31,6 +36,7 @@ class PatientDossierController extends Controller
     public function consultations(Request $request, Patient $patient): JsonResponse
     {
         $this->ensurePermission($request, PermissionEnum::VIEW_PATIENTS->value);
+        $this->ensureCareAccess($request, $patient);
 
         $filters = $this->paginationFilters($request);
         $paginator = $this->service->consultations($patient, $filters);
@@ -43,6 +49,7 @@ class PatientDossierController extends Controller
     public function prescriptions(Request $request, Patient $patient): JsonResponse
     {
         $this->ensurePermission($request, PermissionEnum::VIEW_PATIENTS->value);
+        $this->ensureCareAccess($request, $patient);
 
         $filters = $this->paginationFilters($request);
         $paginator = $this->service->prescriptions($patient, $filters);
@@ -53,6 +60,7 @@ class PatientDossierController extends Controller
     public function laboratoryResults(Request $request, Patient $patient): JsonResponse
     {
         $this->ensurePermission($request, PermissionEnum::VIEW_PATIENTS->value);
+        $this->ensureCareAccess($request, $patient);
 
         $filters = $this->paginationFilters($request);
         $paginator = $this->service->laboratoryResults($patient, $filters);
@@ -97,5 +105,10 @@ class PatientDossierController extends Controller
         if (!$request->user() || !$request->user()->can($permission)) {
             abort(403, 'Vous n\'etes pas autorise a effectuer cette action.');
         }
+    }
+
+    private function ensureCareAccess(Request $request, Patient $patient): void
+    {
+        abort_unless($request->user() && $this->unitAccess->canAccessPatientCare($request->user(), $patient), 403);
     }
 }

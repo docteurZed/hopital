@@ -48,13 +48,17 @@ const paymentMethodLabels: Record<string, string> = {
 
 function itemLabel(item: NonNullable<BillingRecord['items']>[number]) {
     return (
-        item.label ||
+        item.order_item?.prestation_unit?.prestation?.name ||
         item.order_item?.prescription_item?.medication_name ||
         item.order_item?.prescription_item?.medication?.brand?.name ||
         item.order_item?.prescription_item?.medication?.dci?.name ||
-        item.order_item?.prestation_unit?.prestation?.name ||
+        item.label ||
         `Élément #${item.order_item_id}`
     )
+}
+
+function itemUnitLabel(item: NonNullable<BillingRecord['items']>[number]) {
+    return item.order_item?.prestation_unit?.unit?.name ?? (item.order_item?.prescription_item ? 'Pharmacie' : null)
 }
 
 function printReceipt() {
@@ -212,6 +216,24 @@ onMounted(loadBilling)
                                 {{ payerRemaining.toFixed(2) }}
                             </p>
                         </div>
+                    </div>
+
+                    <div class="rounded-2xl border bg-background overflow-hidden">
+                        <div class="border-b bg-muted/20 px-4 py-3">
+                            <h3 class="font-semibold">Éléments facturés</h3>
+                            <p class="text-xs text-muted-foreground">Détail des prestations incluses dans cette facture.</p>
+                        </div>
+                        <div v-if="billing.items?.length" class="divide-y">
+                            <div v-for="item in billing.items" :key="item.id" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+                                <div class="min-w-0">
+                                    <p class="font-medium truncate">{{ itemLabel(item) }}</p>
+                                    <p v-if="itemUnitLabel(item)" class="text-xs text-muted-foreground">{{ itemUnitLabel(item) }}</p>
+                                    <p class="text-xs text-muted-foreground">Qté {{ item.quantity }} · {{ item.unit_price.toFixed(2) }} l’unité</p>
+                                </div>
+                                <p class="font-semibold tabular-nums">{{ item.gross_amount.toFixed(2) }}</p>
+                            </div>
+                        </div>
+                        <p v-else class="px-4 py-4 text-sm text-muted-foreground">Aucun élément détaillé pour cette facture.</p>
                     </div>
 
                     <div class="max-w-2xl">

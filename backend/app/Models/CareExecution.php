@@ -9,12 +9,14 @@ class CareExecution extends Model
 {
     protected $fillable = [
         'order_item_id',
+        'clinical_form_template_id',
         'provider_id',
         'status',
         'planned_at',
         'started_at',
         'completed_at',
         'details',
+        'patient_complaint',
         'dose',
         'has_incident',
         'incident_notes',
@@ -38,6 +40,16 @@ class CareExecution extends Model
     public function orderItem()
     {
         return $this->belongsTo(OrderItem::class);
+    }
+
+    public function clinicalFormTemplate()
+    {
+        return $this->belongsTo(ClinicalFormTemplate::class);
+    }
+
+    public function clinicalValues()
+    {
+        return $this->hasMany(CareExecutionFormValue::class);
     }
 
     public function provider()

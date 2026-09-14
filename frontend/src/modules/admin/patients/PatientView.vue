@@ -31,13 +31,14 @@ import {
     Switch,
     Textarea,
 } from '@/components'
-import { AdminWrapper } from '../components'
+import { AdminWrapper, NewEncounterDialog } from '../components'
 import {
     User, Phone, Mail, MapPin, Briefcase, ShieldCheck, Pencil, Contact, Star,
     Mars, Venus,
     ChevronLeft, BedDouble, Stethoscope, Pill, FlaskConical, Plus, Trash2, Eye,
+    Download, FileText, Upload,
 } from 'lucide-vue-next'
-import { PatientDossierService, PatientMedicalInfoService, PatientsService, VisitsService } from '@/services'
+import { MedicalDocumentsService, PatientDossierService, PatientMedicalInfoService, PatientsService, VisitsService } from '@/services'
 import { useMedicalInfos } from '@/composables'
 import { MARITAL_STATUS_LABELS, PermissionEnum, VISIT_STATUS_LABELS, type Patients, type PatientMedicalInfoValue } from '@/types'
 import { useAuthStore } from '@/stores'
@@ -61,6 +62,13 @@ const visitsLoaded = ref(false)
 const consultations = ref<any[]>([])
 const consultationsLoading = ref(false)
 const consultationsLoaded = ref(false)
+const documents = ref<any[]>([])
+const documentsLoading = ref(false)
+const documentsLoaded = ref(false)
+const documentDialogOpen = ref(false)
+const uploadingDocument = ref(false)
+const documentFile = ref<File | null>(null)
+const documentForm = ref({ title: '', document_type: 'external_result' })
 
 const { activeMedicalInfos, fetchActiveMedicalInfos } = useMedicalInfos()
 const medicalInfoValues = ref<PatientMedicalInfoValue[]>([])
@@ -152,6 +160,36 @@ async function loadMedicalInfoValues() {
     finally { medicalInfosLoading.value = false }
 }
 
+async function loadDocuments() {
+    if (!patient.value) return
+    documentsLoading.value = true
+    try { documents.value = await MedicalDocumentsService.getAll(patient.value.id); documentsLoaded.value = true }
+    catch { toast.error('Impossible de charger les documents médicaux.') }
+    finally { documentsLoading.value = false }
+}
+
+function openDocumentDialog() {
+    documentFile.value = null
+    documentForm.value = { title: '', document_type: 'external_result' }
+    documentDialogOpen.value = true
+}
+
+function selectDocumentFile(event: Event) {
+    documentFile.value = (event.target as HTMLInputElement).files?.[0] ?? null
+}
+
+async function uploadDocument() {
+    if (!patient.value || !documentFile.value) { toast.error('Sélectionnez un fichier PDF ou image.'); return }
+    uploadingDocument.value = true
+    try {
+        await MedicalDocumentsService.upload(patient.value.id, { file: documentFile.value, ...documentForm.value })
+        documentDialogOpen.value = false
+        await loadDocuments()
+        toast.success('Document médical ajouté au dossier.')
+    } catch (requestError: any) { toast.error(requestError?.message ?? 'Impossible d’ajouter le document médical.') }
+    finally { uploadingDocument.value = false }
+}
+
 function openMedicalInfoDialog() {
     newMedicalInfo.value = { medical_info_id: '', value: '', comment: '' }
     medicalInfoDialogOpen.value = true
@@ -203,6 +241,7 @@ watch(activeTab, (tab) => {
     if (tab === 'visites' && !visitsLoaded.value) loadVisits()
     if (tab === 'consultations' && !consultationsLoaded.value) loadConsultations()
     if (tab === 'medical' && !medicalInfosLoaded.value) loadMedicalInfoValues()
+    if (tab === 'others' && !documentsLoaded.value) loadDocuments()
 })
 
 async function loadPatient() {
@@ -231,6 +270,8 @@ onMounted(() => {
 <template>
     <AdminWrapper :title="patient?.full_name ?? 'Patient'" :back="{ name: 'admin.patients' }">
         <template #actions>
+            <NewEncounterDialog v-if="patient && auth.can(PermissionEnum.CREATE_CONSULTATIONS)" module-type="consultation" trigger-label="Consultation" :patient-id="patient.id" :patient-name="patient.full_name" @created="({ orderItemId }) => router.push({ name: 'admin.consultations.execute', params: { orderItemId } })" />
+            <NewEncounterDialog v-if="patient && auth.can(PermissionEnum.CREATE_CARE)" module-type="care" trigger-label="Soin" :patient-id="patient.id" :patient-name="patient.full_name" @created="({ orderItemId }) => router.push({ name: 'admin.care.execute', params: { orderItemId } })" />
             <Button v-if="auth.can(PermissionEnum.VIEW_PATIENTS)" variant="outline" class="gap-2" @click="router.push({ name: 'admin.patients' })">
                 <ChevronLeft class="w-4 h-4" /> Retour à la liste
             </Button>
@@ -414,7 +455,6 @@ onMounted(() => {
                                     <TableRow class="bg-background/20 hover:bg-background/20">
                                         <TableHead class="text-xs">Date</TableHead>
                                         <TableHead class="text-xs">Référence</TableHead>
-                                        <TableHead class="text-xs">Orders</TableHead>
                                         <TableHead class="text-xs">Statut</TableHead>
                                         <TableHead class="text-xs"></TableHead>
                                     </TableRow>
@@ -423,7 +463,6 @@ onMounted(() => {
                                     <TableRow v-for="visit in visits" :key="visit.id" class="cursor-pointer" @click="goToVisit(visit.id)">
                                         <TableCell class="text-sm">{{ formatDate(visit.arrival_at ?? visit.created_at, true) }}</TableCell>
                                         <TableCell class="text-sm font-mono text-xs text-muted-foreground">{{ visit.reference }}</TableCell>
-                                        <TableCell class="text-sm">{{ visit.orders?.length ?? 0 }}</TableCell>
                                         <TableCell class="text-sm">
                                             <Badge variant="outline">{{ VISIT_STATUS_LABELS[visit.status as keyof typeof VISIT_STATUS_LABELS] ?? visit.status }}</Badge>
                                         </TableCell>
@@ -449,7 +488,6 @@ onMounted(() => {
                             <div v-for="consultation in consultations" :key="consultation.id" class="flex items-center justify-between gap-3 rounded-lg bg-muted/40 p-3 cursor-pointer" @click="goToConsultation(consultation)">
                                 <div class="min-w-0">
                                     <p class="text-sm font-medium truncate">{{ consultation.diagnostic || 'Diagnostic non renseigné' }}</p>
-                                    <p class="text-xs text-muted-foreground">Dr {{ consultation.doctor?.full_name ?? '—' }} · {{ formatDate(consultation.created_at, true) }}</p>
                                 </div>
                                 <Button variant="ghost" size="icon" title="Voir la consultation" @click.stop="goToConsultation(consultation)"><Eye class="w-4 h-4" /></Button>
                             </div>
@@ -458,12 +496,19 @@ onMounted(() => {
                         <div v-else class="border border-dashed rounded-xl text-sm text-muted-foreground italic py-6 text-center">
                             Aucune consultation disponible pour ce patient.
                         </div>
-                    </div>
+                        </div>
                 </TabsContent>
 
                 <TabsContent value="others" class="mt-4">
                     <div class="rounded-2xl border bg-card p-6">
-                        <h3 class="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Assurances</h3>
+                        <div class="mb-4 flex items-center justify-between gap-3"><h3 class="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Documents médicaux</h3><Button v-if="auth.can(PermissionEnum.UPDATE_PATIENTS)" variant="outline" size="sm" class="gap-2" @click="openDocumentDialog"><Upload class="h-4 w-4" /> Ajouter</Button></div>
+
+                        <div v-if="documentsLoading" class="py-6 text-sm text-muted-foreground">Chargement des documents...</div>
+                        <div v-else-if="documents.length" class="space-y-2"><div v-for="item in documents" :key="item.id" class="flex items-center justify-between gap-3 rounded-lg border p-3"><div class="flex min-w-0 items-center gap-3"><FileText class="h-4 w-4 shrink-0 text-primary" /><div class="min-w-0"><p class="truncate text-sm font-medium">{{ item.title }}</p><p class="text-xs text-muted-foreground">{{ item.document_type }} · {{ formatDate(item.created_at, true) }}</p></div></div><Button variant="ghost" size="icon" title="Télécharger" @click="MedicalDocumentsService.download(item)"><Download class="h-4 w-4" /></Button></div></div>
+                        <div v-else class="border border-dashed rounded-xl text-sm text-muted-foreground italic py-6 text-center">Aucun document médical dans ce dossier.</div>
+
+                        <div class="mt-6 border-t pt-5">
+                            <h3 class="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Assurances</h3>
 
                         <div v-if="patient.insurances?.length" class="space-y-3">
                             <div v-for="insurance in patient.insurances" :key="insurance.id"
@@ -501,6 +546,7 @@ onMounted(() => {
 
                         <div v-else class="border border-dashed rounded-xl text-sm text-muted-foreground italic py-6 text-center">
                             Aucune assurance renseignée pour ce patient.
+                        </div>
                         </div>
                     </div>
                 </TabsContent>
@@ -546,6 +592,17 @@ onMounted(() => {
                     <Button variant="outline" @click="medicalInfoDialogOpen = false">Annuler</Button>
                     <Button @click="saveMedicalInfo">Enregistrer</Button>
                 </DialogFooter>
+            </DialogContent>
+        </Dialog>
+        <Dialog v-model:open="documentDialogOpen">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader><DialogTitle>Ajouter un document médical</DialogTitle></DialogHeader>
+                <div class="space-y-4">
+                    <Field><FieldLabel>Fichier PDF ou image</FieldLabel><Input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" @change="selectDocumentFile" /></Field>
+                    <Field><FieldLabel>Titre</FieldLabel><Input v-model="documentForm.title" placeholder="Ex : Compte-rendu externe" /></Field>
+                    <Field><FieldLabel>Type de document</FieldLabel><Select v-model="documentForm.document_type"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="clinical_note">Note clinique</SelectItem><SelectItem value="prescription">Prescription</SelectItem><SelectItem value="consent">Consentement</SelectItem><SelectItem value="external_result">Résultat externe</SelectItem><SelectItem value="discharge_summary">Résumé de sortie</SelectItem><SelectItem value="other">Autre</SelectItem></SelectContent></Select></Field>
+                </div>
+                <DialogFooter><Button variant="outline" @click="documentDialogOpen = false">Annuler</Button><Button :disabled="uploadingDocument" @click="uploadDocument">{{ uploadingDocument ? 'Ajout...' : 'Ajouter' }}</Button></DialogFooter>
             </DialogContent>
         </Dialog>
     </AdminWrapper>

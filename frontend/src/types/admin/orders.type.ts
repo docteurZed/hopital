@@ -17,7 +17,16 @@ export interface OrderItem {
     prescription_item_id?: number | null
     notes: string | null
     workflow_status: OrderItemWorkflowStatus
+    created_at?: string
+    updated_at?: string
     billing_status: 'unpaid' | 'partially_paid' | 'paid' | 'exempted' | null
+    laboratory_specimens?: Array<{
+        id: number
+        reference: string
+        type: string | null
+        container: string | null
+        status: string
+    }>
     prestation_unit?: {
         id: number
         has_price?: boolean | null
@@ -57,6 +66,8 @@ export interface OrderItem {
         id: number
         reference: string
         priority: OrderPriority
+        created_at?: string
+        updated_at?: string
         unit?: { id: number; name: string } | null
         visit?: {
             id: number
@@ -67,14 +78,36 @@ export interface OrderItem {
     care_execution?: {
         id: number
         provider_id: number | null
+        clinical_form_template_id?: number | null
+        clinical_form_template?: { id: number; name: string; description?: string | null; sections: Array<{ id: number; label: string; description?: string | null; fields: Array<{ id: number; label: string; field_key: string; field_type: string; unit?: string | null; options?: string[]; is_required?: boolean }> }> } | null
+        clinical_values?: Array<{ field_id: number; value: unknown }>
+        care_plan?: { title?: string | null; medication_source?: 'center' | 'patient' | null; medication_name?: string | null; medication?: { id: number; name?: string | null } | null; frequency?: string | null; instructions?: string | null; occurrences?: Array<{ scheduled_at?: string | null; time_label?: string | null; dose?: string | null; instructions?: string | null }> } | null
         status: 'planned' | 'started' | 'completed' | 'cancelled'
+        planned_at?: string | null
+        started_at?: string | null
+        completed_at?: string | null
         details: string | null
+        patient_complaint?: string | null
+        dose?: string | null
+        has_incident?: boolean
+        incident_notes?: string | null
+        cancelled_at?: string | null
+        cancellation_reason?: string | null
         provider?: { id: number; full_name?: string | null } | null
     } | null
     imaging_report?: {
         id: number
         report: string | null
+        conclusion: string | null
         validated_at: string | null
+        items?: Array<{
+            id: number
+            parameter_id: number | null
+            parameter_key: string
+            parameter_label: string
+            value: string | null
+            unit: string | null
+        }>
     } | null
     laboratory_result?: {
         id: number
@@ -93,6 +126,8 @@ export interface OrderItem {
         id: number
         room: string | null
         bed: string | null
+        hospital_bed_id?: number | null
+        hospital_bed?: { id: number; code: string; room?: string | null } | null
         status: 'admitted' | 'discharged' | 'cancelled'
         notes: string | null
         admitted_at: string | null

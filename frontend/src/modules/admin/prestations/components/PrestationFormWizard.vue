@@ -122,6 +122,7 @@ watch(
     { immediate: true },
 )
 
+
 const isLastStep = computed(() => currentStep.value === steps.length - 1)
 const currentStepKey = computed<StepKey>(() => steps[currentStep.value]?.key ?? 'information')
 
@@ -284,6 +285,7 @@ function emitSubmit() {
                             {{ validationErrors.description[0] }}
                         </FieldError>
                     </Field>
+
                 </div>
             </div>
 

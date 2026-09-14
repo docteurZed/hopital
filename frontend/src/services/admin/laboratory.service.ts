@@ -46,7 +46,7 @@ export const LaboratoryService = {
         }
     },
 
-    async createSpecimen(payload: Record<string, any>) {
+    async createSpecimen(payload: Record<string, any>): Promise<LaboratorySpecimenRecord> {
         const response = await api.post<any>('/admin/laboratory/specimens', payload)
         return unwrapItem(response)
     },

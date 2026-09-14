@@ -3,19 +3,24 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { AdminWrapper, AdminListToolbar, AdminServerPagination, NewEncounterDialog } from '../components'
 import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Field, FieldError, FieldLabel, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from '@/components'
-import { ConsultationService } from '@/services'
+import { ConsultationService, UnitsService } from '@/services'
 import { useConstantes, useMedicalInfos } from '@/composables'
 import { formatDate } from '@/lib/utils'
+import { UnitType, type Units } from '@/types'
+import { PermissionEnum } from '@/types'
+import { useAuthStore } from '@/stores'
 import { toast } from 'vue-sonner'
 import { Activity, Clock3, Eye, Play, Search, Stethoscope, Trash } from 'lucide-vue-next'
 
 const router = useRouter()
 const route = useRoute()
+const auth = useAuthStore()
 const search = ref('')
+const unitId = ref('all')
+const units = ref<Units[]>([])
 const consultations = ref<any[]>([])
 const loading = ref(false)
 const meta = ref({ current_page: 1, last_page: 1, per_page: 10, total: 0 })
-
 const consultationDialogOpen = ref(false)
 const consultationMode = ref<'create' | 'edit' | 'view' | 'complete' | null>(null)
 const selectedConsultation = ref<any>(null)
@@ -52,7 +57,12 @@ const medicalInfoForm = ref<{ medical_info_id: string; value: string; comment: s
 async function fetchConsultations(page = 1) {
     loading.value = true
     try {
-        const response = await ConsultationService.queue({ page, per_page: 10 })
+        const response = await ConsultationService.queue({
+            page,
+            per_page: 10,
+            all: 1,
+            unit_id: unitId.value === 'all' ? undefined : Number(unitId.value),
+        })
         consultations.value = response.data
         meta.value = response.meta
         const selectedOrderItemId = Number(route.query.order_item_id)
@@ -75,6 +85,29 @@ function submitSearch() {
 function onSearchInput(value: string) {
     search.value = value
     if (value.trim() === '') fetchConsultations(1)
+}
+
+function changeUnit(value: string) {
+    unitId.value = value
+    fetchConsultations(1)
+}
+
+function consultationStatusLabel(status: string): string {
+    return {
+        ready: 'En attente',
+        in_progress: 'En cours',
+        completed: 'Terminée',
+        cancelled: 'Annulée',
+    }[status] ?? status
+}
+
+function consultationStatusClass(status: string): string {
+    return {
+        ready: 'bg-amber-100 text-amber-700',
+        in_progress: 'bg-emerald-100 text-emerald-700',
+        completed: 'bg-slate-100 text-slate-700',
+        cancelled: 'bg-rose-100 text-rose-700',
+    }[status] ?? 'bg-muted text-muted-foreground'
 }
 
 async function startConsultation(item: any) {
@@ -183,7 +216,12 @@ async function submitForm() {
 onMounted(async () => {
     allConstantes.value = activeConstantes.value
     allMedicalInfos.value = activeMedicalInfos.value
-    await Promise.all([fetchActiveConstantes(), fetchActiveMedicalInfos(), fetchConsultations()])
+    await Promise.all([
+        fetchActiveConstantes(),
+        fetchActiveMedicalInfos(),
+        UnitsService.getActiveUnits().then((activeUnits) => { units.value = activeUnits.filter((unit) => unit.type === UnitType.CLINIC) }),
+        fetchConsultations(),
+    ])
     allConstantes.value = activeConstantes.value
     allMedicalInfos.value = activeMedicalInfos.value
 })
@@ -192,13 +230,29 @@ onMounted(async () => {
 <template>
     <AdminWrapper title="Consultations">
         <template #actions>
-            <NewEncounterDialog module-type="consultation" trigger-label="Nouvelle consultation" @created="(payload) => router.push({ name: 'admin.consultations.execute', params: { orderItemId: payload.orderItemId } })" />
+            <Select :model-value="unitId" @update:model-value="(value) => changeUnit(String(value))">
+                <SelectTrigger class="w-56">
+                    <SelectValue placeholder="Tous les services" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">Tous les services</SelectItem>
+                    <SelectItem v-for="unit in units" :key="unit.id" :value="String(unit.id)">{{ unit.name }}</SelectItem>
+                </SelectContent>
+            </Select>
             <AdminListToolbar
                 :search="search"
                 placeholder="Patient, diagnostic..."
+                actions-class="ml-0"
                 @update:search="onSearchInput"
                 @search="submitSearch"
-            />
+            >
+                <NewEncounterDialog
+                    v-if="auth.can(PermissionEnum.CREATE_CONSULTATIONS)"
+                    module-type="consultation"
+                    trigger-label="Nouvelle consultation"
+                    @created="(payload) => router.push({ name: 'admin.consultations.execute', params: { orderItemId: payload.orderItemId } })"
+                />
+            </AdminListToolbar>
         </template>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
@@ -231,6 +285,7 @@ onMounted(async () => {
                     <TableRow class="bg-muted/20 hover:bg-muted/20 border-b">
                         <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">Patient</TableHead>
                         <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">Prestation</TableHead>
+                        <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">Unité</TableHead>
                         <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">Statut</TableHead>
                         <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">Arrivée</TableHead>
                         <TableHead class="text-xs font-semibold uppercase tracking-widest text-muted-foreground py-3">Actions</TableHead>
@@ -239,7 +294,7 @@ onMounted(async () => {
                 <TableBody>
                     <template v-if="loading">
                         <TableRow v-for="i in 5" :key="i" class="animate-pulse border-b">
-                            <TableCell v-for="col in 5" :key="col">
+                            <TableCell v-for="col in 6" :key="col">
                                 <div class="h-4 bg-muted rounded-full" :style="{ width: Math.random() * 40 + 40 + '%' }" />
                             </TableCell>
                         </TableRow>
@@ -253,17 +308,18 @@ onMounted(async () => {
                                 </div>
                             </TableCell>
                             <TableCell class="text-sm">{{ consultation.prestation_unit?.prestation?.name || 'Consultation' }}</TableCell>
-                            <TableCell><span class="inline-flex rounded-full px-2 py-1 text-xs font-medium" :class="consultation.workflow_status === 'in_progress' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'">{{ consultation.workflow_status === 'in_progress' ? 'En cours' : 'En attente' }}</span></TableCell>
-                            <TableCell class="text-xs text-muted-foreground">{{ consultation.order?.visit?.arrival_at ? new Date(consultation.order.visit.arrival_at).toLocaleDateString('fr') : '—' }}</TableCell>
+                            <TableCell class="text-sm text-muted-foreground">{{ consultation.order?.unit?.name || '—' }}</TableCell>
+                            <TableCell><span class="inline-flex rounded-full px-2 py-1 text-xs font-medium" :class="consultationStatusClass(consultation.workflow_status)">{{ consultationStatusLabel(consultation.workflow_status) }}</span></TableCell>
+                            <TableCell class="text-xs text-muted-foreground">{{ consultation.order?.visit?.arrival_at ? formatDate(consultation.order.visit.arrival_at, true) : '—' }}</TableCell>
                             <TableCell>
                                 <div class="flex items-center gap-0.5">
                                     <Button v-if="consultation.workflow_status === 'ready'" variant="ghost" size="icon" class="h-8 w-8" title="Prendre en charge" @click="startConsultation(consultation)"><Play class="w-3.5 h-3.5" /></Button>
-                                    <Button v-else variant="ghost" size="icon" class="h-8 w-8" title="Ouvrir le dossier" @click="openEdit(consultation)"><Eye class="w-3.5 h-3.5" /></Button>
+                                    <Button v-if="consultation.workflow_status !== 'ready'" variant="ghost" size="icon" class="h-8 w-8" title="Ouvrir le dossier" @click="openEdit(consultation)"><Eye class="w-3.5 h-3.5" /></Button>
                                 </div>
                             </TableCell>
                         </TableRow>
                         <TableRow v-if="consultations.length === 0">
-                            <TableCell colspan="5" class="text-center py-6 text-muted-foreground"><div class="flex flex-col items-center gap-2"><div class="w-12 h-12 rounded-2xl bg-muted/60 flex items-center justify-center"><Search class="w-6 h-6 opacity-30" /></div><p>Aucune consultation trouvée.</p></div></TableCell>
+                            <TableCell colspan="6" class="text-center py-6 text-muted-foreground"><div class="flex flex-col items-center gap-2"><div class="w-12 h-12 rounded-2xl bg-muted/60 flex items-center justify-center"><Search class="w-6 h-6 opacity-30" /></div><p>Aucune consultation trouvée.</p></div></TableCell>
                         </TableRow>
                     </template>
                 </TableBody>

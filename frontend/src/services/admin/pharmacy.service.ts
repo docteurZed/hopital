@@ -15,6 +15,11 @@ function unwrapItem<T>(payload: any): T {
 }
 
 export const PharmacyService = {
+    async getStockMovements(pharmacyStockId: number) {
+        const response = (await api.get<any>('/admin/stock-movements', { params: { pharmacy_stock_id: pharmacyStockId } })) as any
+        return (response?.data ?? response ?? []) as Array<{ id: number; movement_type: string; quantity: number; quantity_before: number; quantity_after: number; reason: string | null; occurred_at: string; recorder?: { full_name?: string | null } | null }>
+    },
+
     async getPrescriptions(params: Record<string, any> = {}, signal?: AbortSignal) {
         const response = (await api.get<any>('/admin/pharmacy/prescriptions', { params, signal })) as unknown as PharmacyListPayload
         return {

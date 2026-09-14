@@ -25,9 +25,10 @@ class ImagingExecutionController extends Controller
             'visit_id' => ['nullable', 'integer', 'exists:visits,id'],
             'status' => ['nullable', 'string', 'in:pending,validated'],
             'search' => ['nullable', 'string', 'max:255'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
         ]);
 
-        $paginator = $this->service->listImagingReports($filters);
+        $paginator = $this->service->listImagingReports($filters, $request->user());
 
         return response()->json([
             'status' => true,
@@ -49,17 +50,18 @@ class ImagingExecutionController extends Controller
         $filters = $request->validate([
             'visit_id' => ['nullable', 'integer', 'exists:visits,id'],
             'search' => ['nullable', 'string', 'max:255'],
+            'unit_id' => ['nullable', 'integer', 'exists:units,id'],
         ]);
 
         return response()->json([
             'status' => true,
-            'data' => $this->service->imagingReportStats($filters),
+            'data' => $this->service->imagingReportStats($filters, $request->user()),
         ]);
     }
 
     public function upsert(ImagingReportUpsertRequest $request, OrderItem $orderItem): JsonResponse
     {
-        $report = $this->service->upsertImagingReport($orderItem, $request->validated());
+        $report = $this->service->upsertImagingReport($orderItem, $request->validated(), $request->user());
 
         return response()->json([
             'status' => true,

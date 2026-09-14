@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BillingStatusEnum;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
 class BillingItem extends Model
 {
@@ -24,6 +25,17 @@ class BillingItem extends Model
         'patient_amount',
         'status',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $billingItem): void {
+            foreach (['quantity', 'unit_price', 'gross_amount', 'total_amount', 'insurance_amount', 'patient_amount'] as $attribute) {
+                if ((float) ($billingItem->{$attribute} ?? 0) < 0) {
+                    throw ValidationException::withMessages([$attribute => ['Une ligne de facture ne peut pas comporter de montant ou quantité négatif.']]);
+                }
+            }
+        });
+    }
 
     public function casts(): array
     {

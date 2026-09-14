@@ -14,6 +14,12 @@ import {
     Input,
     Spinner,
     Switch,
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+    Textarea,
 } from '@/components'
 import { AdminWrapper } from '../components'
 import {
@@ -21,6 +27,7 @@ import {
     Pencil,
     Save,
     ChevronLeft,
+    Search,
 } from 'lucide-vue-next'
 import { useSettings } from '@/composables'
 import { type Settings, PermissionEnum } from '@/types'
@@ -41,6 +48,9 @@ const groupLabels: Record<string, string> = {
     general: 'Général',
     legal_infos: 'Informations légales',
     facturation: 'Facturation',
+    finance: 'Finance',
+    clinique: 'Clinique',
+    stock: 'Logistique et stock',
 }
 
 function groupLabel(group: string) {
@@ -51,6 +61,9 @@ const groupedSettings = computed(() => {
     const groups = new Map<string, Settings[]>()
 
     for (const setting of settings.value) {
+        if (selectedGroup.value !== 'all' && setting.group !== selectedGroup.value) continue
+        const search = searchQuery.value.trim().toLocaleLowerCase('fr-FR')
+        if (search && ![setting.label, setting.key, setting.description, groupLabel(setting.group)].some((value) => value?.toLocaleLowerCase('fr-FR').includes(search))) continue
         if (!groups.has(setting.group)) groups.set(setting.group, [])
         groups.get(setting.group)!.push(setting)
     }
@@ -61,6 +74,10 @@ const groupedSettings = computed(() => {
         items,
     }))
 })
+const searchQuery = ref('')
+const selectedGroup = ref('all')
+const groupOptions = computed(() => [...new Set(settings.value.map((setting) => setting.group))].sort())
+const loadError = computed(() => validationErrors.value.general?.[0] ?? null)
 
 // ------- Edit dialog -------
 const editDialogOpen = ref(false)
@@ -146,6 +163,11 @@ onMounted(fetchSettings)
         </div>
 
         <div v-else class="space-y-8">
+            <div class="flex flex-col gap-3 border-b pb-5 sm:flex-row">
+                <div class="relative flex-1"><Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input v-model="searchQuery" class="pl-9" placeholder="Rechercher un paramètre..." /></div>
+                <Select v-model="selectedGroup"><SelectTrigger class="sm:w-64"><SelectValue placeholder="Tous les domaines" /></SelectTrigger><SelectContent><SelectItem value="all">Tous les domaines</SelectItem><SelectItem v-for="group in groupOptions" :key="group" :value="group">{{ groupLabel(group) }}</SelectItem></SelectContent></Select>
+            </div>
+            <div v-if="loadError" class="border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">{{ loadError }}</div>
             <div v-for="group in groupedSettings" :key="group.group" class="space-y-3">
                 <div class="flex items-center gap-2">
                     <div class="w-1 h-4 rounded-full bg-secondary" />
@@ -176,7 +198,7 @@ onMounted(fetchSettings)
                 </div>
             </div>
 
-            <div v-if="groupedSettings.length === 0"
+            <div v-if="!loadError && groupedSettings.length === 0"
                 class="rounded-2xl border border-dashed py-10 text-center text-sm text-muted-foreground">
                 Aucun paramètre disponible.
             </div>
@@ -202,12 +224,19 @@ onMounted(fetchSettings)
                     </div>
                 </Field>
 
+                <Field v-else-if="selectedSetting?.type === 'json'">
+                    <FieldLabel>Valeur JSON</FieldLabel>
+                    <Textarea v-model="form.value" rows="10" class="font-mono text-xs" placeholder='{"clé":"valeur"}' />
+                    <FieldError v-if="formErrors.value">{{ formErrors.value }}</FieldError>
+                    <FieldError v-else-if="validationErrors?.value?.[0]">{{ validationErrors.value[0] }}</FieldError>
+                </Field>
+
                 <Field v-else>
                     <FieldLabel>
                         Valeur
                         <span class="text-destructive text-xs">*</span>
                     </FieldLabel>
-                    <Input v-model="form.value" :placeholder="selectedSetting?.label || 'Valeur'" />
+                    <Input v-model="form.value" :type="selectedSetting?.type === 'integer' ? 'number' : 'text'" :min="selectedSetting?.type === 'integer' ? 0 : undefined" :placeholder="selectedSetting?.label || 'Valeur'" />
                     <FieldError v-if="formErrors.value">{{ formErrors.value }}</FieldError>
                     <FieldError v-else-if="validationErrors?.value?.[0]">{{ validationErrors.value[0] }}</FieldError>
                 </Field>
